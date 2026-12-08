@@ -1,0 +1,17 @@
+<view class="screen">
+  <view class="heading">申请与通知</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="empty" wx:if="{{!entries.length && !error}}">暂无申请。</view>
+  <view class="card" wx:for="{{entries}}" wx:key="key">
+    <view class="row"><text class="title">{{item.label}}</text><text class="pill">{{item.statusLabel}}</text></view>
+    <view class="body muted">{{item.caption}} {{item.role}}</view>
+    <view class="body">{{item.message}}</view>
+    <view class="body" wx:if="{{item.phone}}">电话号码 {{item.phone}} <text data-value="{{item.phone}}" bindtap="copy">复制</text></view>
+    <view class="body" wx:if="{{item.wechat}}">微信号 {{item.wechat}} <text data-value="{{item.wechat}}" bindtap="copy">复制</text></view>
+    <view class="flex" wx:if="{{item.status === 'pending'}}">
+      <button wx:if="{{item.incoming}}" class="btn" data-key="{{item.key}}" data-action="accept" bindtap="resolve">同意</button>
+      <button wx:if="{{item.incoming}}" class="btn secondary" data-key="{{item.key}}" data-action="decline" bindtap="resolve">婉拒</button>
+      <button wx:else class="btn secondary" data-key="{{item.key}}" data-action="withdraw" bindtap="resolve">撤回</button>
+    </view>
+  </view>
+</view>

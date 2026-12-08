@@ -1,0 +1,47 @@
+<template name="opportunityCard">
+  <view class="row"><text class="title">{{item.title}}</text><text class="pill">{{item.status || item.category}}</text></view>
+  <view class="body muted">{{item.organization}} {{item.region}} {{item.city}}</view>
+  <view class="body" wx:if="{{item.summary}}">{{item.summary}}</view>
+  <view class="muted" wx:if="{{item.deadline || item.deadlineLabel}}">截止 {{item.deadline || item.deadlineLabel}}</view>
+  <view class="muted" wx:if="{{item.sourceName}}">来源 {{item.sourceName}}</view>
+  <view class="flex">
+    <button class="btn secondary" data-id="{{item.id}}" bindtap="save">收藏或取消</button>
+    <button class="btn secondary" data-id="{{item.id}}" bindtap="copy">复制原公告链接</button>
+  </view>
+</template>
+<view class="screen">
+  <view class="heading">机会喵</view>
+  <view class="flex">
+    <button class="btn {{kind === 'events' && view === 'catalog' ? 'selected' : 'secondary'}}" data-kind="events" bindtap="changeKind">活动赛事</button>
+    <button class="btn {{kind === 'careers' && view === 'catalog' ? 'selected' : 'secondary'}}" data-kind="careers" bindtap="changeKind">实习与职业</button>
+    <button class="btn secondary" bindtap="toggleSaved">{{view === 'saved' ? '返回目录' : '我的收藏'}}</button>
+  </view>
+  <block wx:if="{{view === 'catalog'}}">
+    <view class="row">
+      <input class="input" value="{{keyword}}" placeholder="搜索机会" bindinput="changeKeyword" bindconfirm="search" confirm-type="search" />
+      <button class="btn secondary" bindtap="search">搜索</button>
+    </view>
+    <view class="flex">
+      <picker wx:for="{{filters}}" wx:key="name" range="{{item.labels}}" value="{{item.selected}}" data-name="{{item.name}}" bindchange="changeFilter">
+        <view class="pill">{{item.labels[item.selected]}}</view>
+      </picker>
+    </view>
+    <view class="flex"><button class="btn" bindtap="draw" disabled="{{remaining === 0}}">抽取三条机会</button>
+      <text class="muted">今日剩余 {{remaining}} 次</text></view>
+  </block>
+  <view class="card" wx:for="{{cards}}" wx:key="id">
+    <template wx:if="{{item.flipped}}" is="opportunityCard" data="{{item:item}}" />
+    <button wx:else class="btn secondary" data-index="{{index}}" bindtap="flip">翻开第 {{index + 1}} 张机会卡</button>
+  </view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="muted" wx:if="{{loading}}">正在加载…</view>
+  <view class="empty" wx:if="{{!loading && !items.length && !error}}">暂无结果。</view>
+  <view class="card" wx:for="{{items}}" wx:key="id">
+    <template is="opportunityCard" data="{{item:item}}" />
+  </view>
+  <view wx:if="{{pages > 1 && view === 'catalog'}}" class="row">
+    <button class="btn secondary" disabled="{{page === 1 || loading}}" data-step="-1" bindtap="turn">上一页</button>
+    <text>{{page}} / {{pages}}</text>
+    <button class="btn secondary" disabled="{{page === pages || loading}}" data-step="1" bindtap="turn">下一页</button>
+  </view>
+</view>

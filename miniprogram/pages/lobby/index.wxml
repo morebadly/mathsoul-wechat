@@ -1,0 +1,55 @@
+<view class="screen">
+  <view class="heading">组队大厅</view>
+  <view class="flex">
+    <button class="btn {{tab === 'people' ? 'selected' : 'secondary'}}" data-tab="people" bindtap="changeTab">找队友</button>
+    <button class="btn {{tab === 'teams' ? 'selected' : 'secondary'}}" data-tab="teams" bindtap="changeTab">找队伍</button>
+    <button class="btn secondary" bindtap="advisors">找导师</button>
+  </view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card" wx:if="{{!viewer || !viewer.profile}}">
+    <view class="body">完善资料后可以浏览队友与队伍。</view>
+    <button class="btn" bindtap="profile">登录或完善资料</button>
+  </view>
+  <block wx:else>
+    <input class="input" value="{{query}}" placeholder="搜索姓名、专业或队名" bindinput="search" />
+    <view class="flex">
+      <picker wx:if="{{tab === 'teams'}}" range="{{statuses}}" value="{{statusIndex}}" bindchange="changeStatus">
+        <view class="pill">{{statuses[statusIndex]}}</view>
+      </picker>
+      <picker range="{{roles}}" value="{{roleIndex}}" disabled="{{statusIndex === 2}}" bindchange="changeRole">
+        <view class="pill">{{roles[roleIndex]}}</view>
+      </picker>
+    </view>
+    <view class="empty" wx:if="{{!entries.length}}">没有符合条件的结果。</view>
+    <view class="card" wx:for="{{entries}}" wx:key="id">
+      <view class="row"><text class="title">{{item.name}}</text>
+        <text class="pill">{{tab === 'people' ? (item.role || '待填写') : (item.completed ? '已成队' : '待补位')}}</text>
+      </view>
+      <view class="body muted">{{item.school}} {{item.major}} {{item.track}}</view>
+      <block wx:if="{{tab === 'people'}}">
+        <view wx:if="{{item.bio || item.skills}}" class="body">{{item.bio}} {{item.skills}}</view>
+        <view class="flex">
+          <button wx:if="{{item.hasResume}}" class="btn secondary" data-id="{{item.id}}" bindtap="resume">查看简历</button>
+          <button wx:if="{{myTeam.captainId === viewer.id && myTeam.recruiting && !myTeam.completed}}"
+            class="btn secondary" data-id="{{item.id}}" bindtap="invite">邀请入队</button>
+          <button class="btn secondary" data-id="{{item.id}}" bindtap="connect">交换联系方式</button>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="body">{{item.description}}</view>
+        <view class="flex">
+          <text wx:for="{{item.members}}" wx:for-item="member" wx:key="userId" class="pill">{{member.name}} · {{member.role}}</text>
+        </view>
+        <view class="flex" wx:if="{{item.openings.length}}">
+          <text class="muted">空缺</text><text wx:for="{{item.openings}}" wx:for-item="opening" wx:key="*this" class="pill">{{opening}}</text>
+        </view>
+        <button wx:if="{{!myTeam && item.recruiting && !item.completed}}" class="btn" data-id="{{item.id}}" bindtap="apply">申请加入</button>
+      </block>
+    </view>
+    <view wx:if="{{pages > 1}}" class="row">
+      <button class="btn secondary" disabled="{{page === 1}}" data-step="-1" bindtap="turn">上一页</button>
+      <text>{{page}} / {{pages}}</text>
+      <button class="btn secondary" disabled="{{page === pages}}" data-step="1" bindtap="turn">下一页</button>
+    </view>
+  </block>
+</view>

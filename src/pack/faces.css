@@ -1,0 +1,151 @@
+/* Adapted from SimpleMkt PRISM under MIT. See /pack/LICENSE.txt. */
+@scope (.mate-card) {
+.card-face {
+  transform: translateZ(0.6px);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+  background: var(--card-frame-bg);
+  color: var(--card-text-color);
+}
+
+.card-full-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 金属外框内侧的精细高光压线 */
+.card-inner-bevel {
+  position: absolute;
+  inset: 2.8% 3.8%;
+  z-index: 1;
+  border-radius: 3.8cqw;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+.art-window {
+  position: absolute;
+  left: 6.4%;
+  right: 6.4%;
+  top: 4.8%;
+  height: 58.6%;
+  z-index: 1;
+  border-radius: 3.2cqw;
+  overflow: hidden;
+  background: var(--card-window-bg);
+  border: 1.2px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.42),
+    0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.art-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(80% 70% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.34) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 22%, rgba(0, 0, 0, 0.24) 100%);
+  pointer-events: none;
+}
+
+.art-floor-shadow {
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  bottom: 6.5%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.56), transparent);
+  filter: blur(1.6px);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.card.settled.front-visible .art-floor-shadow {
+  opacity: 1;
+}
+
+/* 下半部典藏哑光铭牌（z-index: 3 位于 foil-holo 之上，彻底杜绝全息炫光糊字！） */
+.card-plaque {
+  position: absolute;
+  left: 6.4%;
+  right: 6.4%;
+  top: 65.4%;
+  bottom: 4.8%;
+  z-index: 3;
+  padding: 3.4cqw 4.2cqw 3cqw;
+  border-radius: 3cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--card-plaque-bg, rgba(20, 20, 28, 0.92));
+  border: 1px solid color-mix(in srgb, currentColor 18%, rgba(255, 255, 255, 0.32));
+  box-shadow:
+    0 4px 12px -4px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.card-title {
+  font: 800 8.2cqw / 1.02 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.card-tag {
+  padding: 1.3cqw 2.4cqw;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font: 700 3.05cqw / 1 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.card-trait {
+  margin: 0;
+  font: 500 3.35cqw / 1.2 "PingFang SC", -apple-system, system-ui, sans-serif;
+  opacity: 0.72;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-foot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 2.1cqw;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  font: 600 3.25cqw / 1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-serial {
+  letter-spacing: 0.08em;
+  opacity: 0.64;
+}
+
+.card-rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.94;
+}
+
+}

@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { exampleAdvisorsFile } from './advisors.js';
+import { createApp } from './index.js';
+import { createOpportunities } from './opportunities.js';
+
+async function localApi(t) {
+  const { app, store } = createApp({ database: ':memory:', advisorPath: exampleAdvisorsFile });
+  const http = app.listen(0, '127.0.0.1');
+  await once(http, 'listening');
+  t.after(async () => {
+    await new Promise((done) => http.close(done));
+    store.db.close();
+  });
+  return 'http://127.0.0.1:' + http.address().port;
+}
+
+function miniProgram(origin) {
+  const storage = new Map();
+  const modules = new Map();
+  const wx = {
+    getStorageSync: (key) => storage.get(key),
+    setStorageSync: (key, value) => storage.set(key, value),
+    removeStorageSync: (key) => storage.delete(key),
+    showToast() {},
+    showModal: ({ success }) => success({ confirm: true }),
+    async request({ url, method, data, header, success, fail }) {
+      try {
+        const response = await fetch(origin + new URL(url).pathname + new URL(url).search, {
+          method, headers: { ...header, referer: 'https://servicewechat.com/test/devtools/page-frame.html' },
+          body: data && JSON.stringify(data),
+        });
+        success({ statusCode: response.status, data: await response.json() });
+      } catch (error) { fail(error); }
+    },
+  };
+  function load(path) {
+    if (modules.has(path)) return modules.get(path);
+    const module = { exports: {} };
+    const context = { wx, module, require: (name) => load(resolve(path, '..', name + '.js')),
+      Page: (page) => { module.exports = { ...page, data: structuredClone(page.data),
+        setData(values) {
+          for (const [key, value] of Object.entries(values)) {
+            const keys = key.replace(/\[(\d+)\]/g, '.$1').split('.');
+            const property = keys.pop();
+            const target = keys.reduce((parent, segment) => parent[segment], this.data);
+            target[property] = value;
+          }
+        },
+      }; },
+    };
+    runInNewContext(readFileSync(path, 'utf8'), context, { filename: path });
+    modules.set(path, module.exports);
+    return module.exports;
+  }
+  const root = fileURLToPath(new URL('../miniprogram/', import.meta.url));
+  return { page: (name) => load(resolve(root, 'pages', name, 'index.js')),
+    api: load(resolve(root, 'utils', 'api.js')), storage };
+}
+
+const submit = (value) => ({ detail: { value } });
+const tap = (dataset) => ({ currentTarget: { dataset } });
+
+test('native registration, advisor selection and captain transfer share the website backend', async (t) => {
+  const origin = await localApi(t);
+  const captain = miniProgram(origin);
+  const member = miniProgram(origin);
+  const alice = { name: '小程序测试甲', studentId: '000999001' };
+  const bob = { name: 'Тестовый Участник', studentId: '000999002' };
+  for (const [client, identity, role, phone] of [[captain, alice, '建模', '00000000001'],
+    [member, bob, '编程', '00000000002']]) {
+    const profile = client.page('profile');
+    await profile.onShow();
+    profile.toggleAuth();
+    await profile.login(submit(identity));
+    assert.equal(profile.data.error, '');
+    assert.equal(profile.data.viewer.username, identity.name);
+    assert.equal(profile.data.viewer.hasStudentId, true);
+    assert.doesNotMatch(JSON.stringify(profile.data.viewer), new RegExp(identity.studentId));
+    for (const [field, value] of Object.entries({ gender: '其他', role, track: 'A题', goal: '初次体验',
+      collaboration: '线上协作' })) {
+      const index = profile.data.options.findIndex((option) => option.key === field);
+      const selected = profile.data.options[index].values.indexOf(value);
+      profile.pick({ ...tap({ index }), ...submit(selected) });
+    }
+    await profile.save(submit({ name: identity.name, major: '数学', grade: '大二', enrollmentYear: '2025', phone }));
+    assert.equal(profile.data.error, '');
+    assert.equal(profile.data.viewer.registration.phone, phone);
+  }
+  const team = captain.page('team');
+  await team.onShow();
+  team.selectAdvisor(submit(team.data.advisorEntries.findIndex((entry) => entry?.id === 'demo-advisor-modeling')));
+  await team.save(submit({ name: '小程序测试队', school: team.data.form.school, description: '原生页面集成测试' }));
+  assert.equal(team.data.error, '');
+  assert.equal(team.data.team.advisor.name, '张示例老师');
+  const { inviteCode } = team.data.team;
+  const memberTeam = member.page('team');
+  memberTeam.onLoad({ code: inviteCode });
+  await memberTeam.onShow();
+  await memberTeam.join();
+  assert.equal(memberTeam.data.error, '');
+  assert.equal(memberTeam.data.team.members.length, 2);
+  await team.transfer(tap({ id: memberTeam.data.viewer.id, name: bob.name }));
+  assert.equal(team.data.error, '');
+  assert.equal(team.data.captain, false);
+  await memberTeam.onShow();
+  assert.equal(memberTeam.data.captain, true);
+  await assert.rejects(member.api.request('/admin/students'), /仅管理员/);
+
+  const [token] = member.storage.values();
+  const web = await fetch(origin + '/api/auth/login', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bob) });
+  assert.equal(web.status, 200);
+  const cookie = web.headers.get('set-cookie').split(';')[0];
+  const browser = await fetch(origin + '/api/state', { headers: { cookie } }).then((response) => response.json());
+  assert.equal(browser.myTeam.id, memberTeam.data.team.id);
+  assert.equal(browser.viewer.id, memberTeam.data.viewer.id);
+  const invalidCookie = await fetch(origin + '/api/state', { headers: { cookie: 'mcm_session=' + token } })
+    .then((response) => response.json());
+  assert.equal(invalidCookie.viewer, null);
+  const signOutFromAnotherOrigin = await fetch(origin + '/api/auth/logout', { method: 'POST',
+    headers: { cookie, origin: 'https://other.example' } });
+  assert.equal(signOutFromAnotherOrigin.status, 403);
+  await member.api.signOut();
+  const revoked = await fetch(origin + '/api/state', { headers: { authorization: 'Bearer ' + token } })
+    .then((response) => response.json());
+  assert.equal(revoked.viewer, null);
+  await member.api.signIn('login', bob);
+  assert.equal((await member.api.request('/state')).viewer.id, browser.viewer.id);
+});
+
+test('Chances snapshot serves searchable data and eligible three-card packs', async (t) => {
+  const origin = await localApi(t);
+  const program = miniProgram(origin);
+  for (const [kind, expected] of [['events', 144], ['careers', 615]]) {
+    const { items, total, filters } = await program.api.request('/opportunities?kind=' + kind);
+    assert.equal(total, expected);
+    assert.equal(items.length, 12);
+    const category = filters.category[0];
+    const filtered = await program.api.request('/opportunities?' + program.api.query({ kind, category }));
+    assert.ok(filtered.items.length > 0);
+    assert.ok(filtered.items.every((item) => item.category === category));
+    const detail = await program.api.request('/opportunities/' + encodeURIComponent(items[0].id));
+    assert.equal(detail.item.title, items[0].title);
+  }
+  const source = createOpportunities({ now: () => new Date('2026-12-08T16:01:00Z') });
+  for (const kind of ['events', 'careers']) {
+    const first = source.draw({ kind });
+    const ids = first.items.map((item) => item.id);
+    assert.equal(first.day, '2026-12-09');
+    assert.equal(new Set(ids).size, 3);
+    assert.ok(first.items.every((item) => !['已结束', '报名截止', '仅限受邀', '开放待核对', '资料入口'].includes(item.status)));
+    const second = source.draw({ kind, seen: ids.join(',') });
+    assert.ok(second.items.every((item) => !ids.includes(item.id)));
+  }
+});

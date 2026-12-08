@@ -1,0 +1,21 @@
+[
+  {
+    "id": "demo-advisor-modeling",
+    "name": "张示例老师",
+    "title": "讲师",
+    "department": "示例大学数学系",
+    "focus": "统计建模与优化",
+    "guidance": "数据分析、模型选择和结果验证。",
+    "contacts": [
+      { "label": "演示邮箱", "value": "advisor@example.test" }
+    ]
+  },
+  {
+    "id": "demo-advisor-computing",
+    "name": "李示例老师",
+    "title": "副教授",
+    "department": "示例大学计算科学系",
+    "focus": "数值计算",
+    "guidance": "工程系统建模与数值求解。"
+  }
+]

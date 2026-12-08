@@ -1,0 +1,56 @@
+<view class="screen">
+  <view class="heading">我的队伍</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card" wx:if="{{!viewer}}"><button class="btn" bindtap="profile">先登录</button></view>
+  <block wx:else>
+    <view class="card" wx:if="{{team}}">
+      <view class="row"><text class="title">{{team.name}}</text><text class="pill">{{team.members.length}} / 3 人</text></view>
+      <view class="body muted">{{team.school}} {{team.track}} {{team.collaboration}}</view>
+      <view class="body">{{team.description}}</view>
+      <view class="stack" wx:for="{{team.members}}" wx:key="userId">
+        <text>{{item.name}} · {{item.role}} {{item.userId === team.captainId ? '（队长）' : ''}}</text>
+        <view class="flex" wx:if="{{captain}}">
+          <button class="btn secondary" data-id="{{item.userId}}" bindtap="changeRole">调整分工</button>
+          <button class="btn secondary" wx:if="{{item.userId !== team.captainId}}" data-id="{{item.userId}}" data-name="{{item.name}}" bindtap="transfer">设为队长</button>
+          <button class="btn danger" wx:if="{{item.userId !== team.captainId}}" data-id="{{item.userId}}" data-name="{{item.name}}" bindtap="remove">移出</button>
+        </view>
+      </view>
+      <view class="muted" wx:if="{{team.advisor}}">导师 {{team.advisor.name}}</view>
+      <view class="muted" wx:if="{{team.advisor.contact}}">{{team.advisor.contact}}</view>
+      <view class="flex">
+        <button class="btn secondary" wx:if="{{team.inviteCode}}" bindtap="copyCode">复制邀请码</button>
+        <button class="btn secondary" wx:if="{{captain}}" bindtap="edit">{{editing ? '收起编辑' : '编辑队伍'}}</button>
+        <button class="btn secondary" bindtap="advisor">导师目录</button>
+        <button class="btn danger" bindtap="endTeam">{{captain ? '解散队伍' : '退出队伍'}}</button>
+      </view>
+    </view>
+    <view class="card" wx:if="{{!team}}">
+      <view class="title">通过邀请码加入</view>
+      <input class="input field" value="{{code}}" placeholder="邀请码" bindinput="changeCode" maxlength="32" />
+      <picker class="field" range="{{roles}}" value="{{selectedRole}}" bindchange="selectRole"><view class="input">分工 · {{roles[selectedRole]}}</view></picker>
+      <button class="btn secondary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">加入队伍</button>
+    </view>
+    <form class="card" wx:if="{{!team || (captain && editing)}}" bindsubmit="save">
+      <view class="title">{{team ? '编辑队伍' : '创建队伍'}}</view>
+      <label class="field"><text>队名</text><input class="input" name="name" value="{{form.name}}" maxlength="32" /></label>
+      <label class="field"><text>学校或范围</text><input class="input" name="school" value="{{form.school}}" maxlength="48" /></label>
+      <picker class="field" wx:for="{{selectors}}" wx:key="key" data-index="{{index}}" range="{{item.labels}}"
+        value="{{item.selected}}" bindchange="pick">
+        <view class="input">{{item.key === 'role' ? '队长分工' : item.key === 'track' ? '赛题' : item.key === 'goal' ? '参赛目标' : '协作方式'}} · {{item.labels[item.selected]}}</view>
+      </picker>
+      <label class="field"><text>队伍介绍</text><textarea class="input" name="description" value="{{form.description}}" maxlength="360" /></label>
+      <picker class="field" range="{{advisorLabels}}" value="{{advisorIndex}}" bindchange="selectAdvisor">
+        <view class="input">指导老师 · {{advisorLabels[advisorIndex]}}</view>
+      </picker>
+      <block wx:if="{{advisorIndex === 1}}">
+        <label class="field"><text>导师姓名</text><input class="input" name="advisorName" value="{{team.advisor.kind === 'custom' ? team.advisor.name : ''}}" maxlength="64" /></label>
+        <label class="field"><text>院系或单位（选填）</text><input class="input" name="advisorDepartment" value="{{team.advisor.kind === 'custom' ? team.advisor.department : ''}}" maxlength="80" /></label>
+        <label class="field"><text>职称（选填）</text><input class="input" name="advisorTitle" value="{{team.advisor.kind === 'custom' ? team.advisor.title : ''}}" maxlength="64" /></label>
+        <label class="field"><text>研究方向或简介（选填）</text><textarea class="input" name="advisorFocus" value="{{team.advisor.kind === 'custom' ? team.advisor.focus : ''}}" maxlength="400" /></label>
+        <label class="field"><text>导师联系方式（选填）</text><input class="input" name="advisorContact" value="{{team.advisor.kind === 'custom' ? team.advisor.contact : ''}}" maxlength="200" /></label>
+      </block>
+      <view class="row field"><text>开放招募</text><switch checked="{{recruiting}}" bindchange="recruitment" /></view>
+      <button class="btn" form-type="submit" loading="{{busy}}" disabled="{{busy}}">{{team ? '保存队伍' : '创建队伍'}}</button>
+    </form>
+  </block>
+</view>

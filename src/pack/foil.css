@@ -1,0 +1,46 @@
+/* Foil film and seal cut from SimpleMkt PRISM, MIT. */
+.pack-image {
+  background:
+    var(--foil-shade, none) 0 0 / 100% 100%,
+    /* 上下热压封口内侧立体压痕亮线 */
+    linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0 1px, rgba(255, 255, 255, 0.34) 1px 2px, transparent 3px) 0 var(--crimp-h) / 100% 5px no-repeat,
+    linear-gradient(0deg, rgba(0, 0, 0, 0.46) 0 1px, rgba(255, 255, 255, 0.26) 1px 2px, transparent 3px) 0 calc(100% - var(--crimp-h)) / 100% 5px no-repeat,
+    /* 上下封口精密金属压纹槽 */
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0 1.2px,
+      rgba(255, 255, 255, 0.22) 1.2px 2.4px,
+      rgba(0, 0, 0, 0.08) 2.4px 4.6px
+    ) 0 0 / 100% var(--crimp-h) no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0 1.2px,
+      rgba(255, 255, 255, 0.2) 1.2px 2.4px,
+      rgba(0, 0, 0, 0.08) 2.4px 4.6px
+    ) 0 100% / 100% var(--crimp-h) no-repeat,
+    /* 袋身左右弧面体积边缘光与暗部转折 */
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.36) 0%,
+      rgba(255, 255, 255, 0.24) 3.4%,
+      transparent 10%,
+      transparent 88%,
+      rgba(255, 255, 255, 0.12) 94.5%,
+      rgba(0, 0, 0, 0.44) 100%
+    ) 0 50% / 100% calc(100% - 2 * var(--crimp-h)) no-repeat,
+    /* 极细拉丝镀铝膜纵纹 */
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.026) 0 1px, transparent 1px 3px),
+    /* 枕式鼓包中心金属高光与四角收紧暗角 */
+    radial-gradient(
+      78% 56% at calc(44% + var(--glint-x, 0) * 3%) 47%,
+      color-mix(in srgb, var(--pack-highlight) 58%, #ffffff) 0%,
+      color-mix(in srgb, var(--pack-color) 82%, var(--pack-highlight)) 34%,
+      var(--pack-color) 68%,
+      var(--pack-shadow) 100%
+    );
+  /* 含两侧 y=11.4% 激光 V 型易撕缺口的包装袋轮廓遮罩 */
+  mask:
+    conic-gradient(from 135deg at 50% 0, transparent, #000 1deg 89deg, transparent 90deg) 0 0 / var(--tooth-w) calc(var(--tooth-w) / 2) repeat-x,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='M0 0H100V5.6C100 8 97.6 7.6 97.6 10V10.6L95.3 11.4L97.6 12.2V90C97.6 92.4 100 92 100 94.4V100H0V94.4C0 92 2.4 92.4 2.4 90V12.2L4.7 11.4L2.4 10.6V10C2.4 7.6 0 8 0 5.6Z'/></svg>") 0 50% / 100% calc(100% - var(--tooth-w)) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, transparent, #000 1deg 89deg, transparent 90deg) 0 100% / var(--tooth-w) calc(var(--tooth-w) / 2) repeat-x;
+}

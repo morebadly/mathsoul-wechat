@@ -1,0 +1,13 @@
+{
+  "description": "MathSoul and Chances native WeChat Mini Program",
+  "projectname": "mathsoul-wechat",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": {
+    "urlCheck": true,
+    "es6": true,
+    "postcss": true,
+    "minified": true
+  }
+}

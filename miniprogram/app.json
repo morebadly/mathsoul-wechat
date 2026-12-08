@@ -1,0 +1,29 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/lobby/index",
+    "pages/opportunities/index",
+    "pages/profile/index",
+    "pages/team/index",
+    "pages/inbox/index",
+    "pages/advisors/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "MathSoul",
+    "navigationBarBackgroundColor": "#f8f7f1",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f8f7f1"
+  },
+  "tabBar": {
+    "color": "#54514c",
+    "selectedColor": "#5230a5",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "抽卡" },
+      { "pagePath": "pages/lobby/index", "text": "组队" },
+      { "pagePath": "pages/opportunities/index", "text": "机会" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  },
+  "style": "v2"
+}

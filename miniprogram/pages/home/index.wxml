@@ -1,0 +1,26 @@
+<view class="screen">
+  <view class="heading">队友卡包</view>
+  <view class="card">
+    <view class="title">抽卡找队友</view>
+    <view class="body muted" wx:if="{{viewer}}">当前卡池 {{total}} 位同学。每次随机抽取三张不同的名片。</view>
+    <view class="body muted" wx:else>登录并填写资料后，可以浏览和抽取队友名片。</view>
+    <view class="flex">
+      <button class="btn" bindtap="draw">抽三张名片</button>
+      <button class="btn secondary" bindtap="goLobby">找队友</button>
+    </view>
+  </view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="card" wx:for="{{cards}}" wx:key="id" bindtap="flip" data-index="{{index}}">
+    <view wx:if="{{item.flipped}}">
+      <view class="title">{{item.name}}</view>
+      <view class="body muted">{{item.school}} {{item.major}}</view>
+      <text class="pill">{{item.role || '待填写'}}</text>
+    </view>
+    <view wx:else class="title">第 {{index + 1}} 张 · 点击翻开</view>
+  </view>
+  <view class="card">
+    <view class="title">机会喵</view>
+    <view class="body muted">查看比赛、活动、实习和团队项目。</view>
+    <button class="btn secondary" bindtap="goChances">浏览机会</button>
+  </view>
+</view>

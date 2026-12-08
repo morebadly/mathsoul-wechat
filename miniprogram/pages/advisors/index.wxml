@@ -1,0 +1,12 @@
+<view class="screen">
+  <view class="heading">导师目录</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="empty" wx:if="{{!viewer}}">登录后查看导师资料。</view>
+  <view class="empty" wx:if="{{viewer && !advisors.length}}">当前未配置导师名单。</view>
+  <view class="card" wx:for="{{advisors}}" wx:key="id">
+    <view class="title">{{item.name}}</view><view class="body muted">{{item.title}} {{item.department}}</view>
+    <view class="body">{{item.focus}}</view>
+    <view wx:for="{{item.contacts}}" wx:for-item="contact" wx:key="value" class="body muted">{{contact.label}} {{contact.value}}</view>
+    <button wx:if="{{captain}}" class="btn secondary" data-id="{{item.id}}" bindtap="choose">选择这位导师</button>
+  </view>
+</view>

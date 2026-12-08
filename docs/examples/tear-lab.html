@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封口实验 · MathSoul</title>
+<style>
+  :root { font-family: system-ui, sans-serif; color: #191526; background: #faf8f1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow-x: clip; }
+  main { width: min(94%, 60rem); margin: auto; padding: 2rem 0; text-align: center; }
+  h1 { margin: 0; font-size: clamp(1.8rem, 6vw, 3rem); }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 4px solid #4b28c8; outline-offset: 4px; }
+  .stage { min-height: 23rem; display: grid; place-items: center; perspective: 950px; }
+  .pack { position: relative; width: min(14rem, 58vw); aspect-ratio: 2/3; }
+  .body, .strip { position: absolute; inset: 0; background: repeating-linear-gradient(90deg,
+    #ffffff14 0 1px, transparent 1px 6px), linear-gradient(110deg,#41229e,#996bff 50%,#4f25ab); }
+  .body { display: grid; place-items: center; color: #fff; font-size: 2.2rem; font-weight: 850; }
+  .strip { background: repeating-linear-gradient(90deg,#361a7e 0 3px,#a38aff 4px 6px); }
+  .handle { position: absolute; inset: 0 0 auto; height: 25%; touch-action: none;
+    cursor: grab; user-select: none; color: #fff; padding-top: 3px; font-weight: bold; }
+  .hand { display: flex; justify-content: center; gap: clamp(.4rem, 2vw, 1rem); width: 100%; }
+  .card { width: min(27vw, 9rem); aspect-ratio: 2/3; background: none; padding: 0; border: 0;
+    border-radius: .6rem; font-weight: 750; perspective: 700px; }
+  .rotor { position: relative; display: block; height: 100%; transform-style: preserve-3d; }
+  .card[aria-pressed="true"] .rotor { transform: rotateY(180deg); }
+  .back, .front { display: grid; place-items: center; position: absolute; inset: 0;
+    border: 2px solid #191526; border-radius: .6rem; backface-visibility: hidden; }
+  .back { background: repeating-radial-gradient(ellipse at center,#2e2461 0 5px,#392d73 5px 6px); color: #fff; }
+  .front { background: #c5ed5b; color: #191526; transform: rotateY(180deg); }
+  #action { background: #c5ed5b; border: 2px solid; padding: .5rem 1.1rem; box-shadow: 3px 3px #191526; }
+  .meter { font-variant-numeric: tabular-nums; min-height: 1.5rem; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    .rotor { transition: transform .45s ease; }
+    .pack { animation: arrive .7s cubic-bezier(.16,1.32,.29,1) both; }
+    @keyframes arrive { from { transform: translateX(32vw) rotateY(-140deg); } }
+  }
+</style>
+<main>
+  <h1>封口实验</h1>
+  <p>按住封口向右拖动。短拖后松手可观察裂口，再接着撕。</p>
+  <div class="stage">
+    <div class="pack" id="pack">
+      <div class="body" id="bodyFace">MathSoul</div>
+      <div class="strip" id="strip"></div>
+      <div class="handle" id="handle" aria-hidden="true">向右撕 →</div>
+    </div>
+    <div class="hand" id="hand" hidden></div>
+  </div>
+  <p class="meter" id="meter">封口 0%</p>
+  <button type="button" id="action">撕开卡包</button>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const pack = byId('pack'), strip = byId('strip'), handle = byId('handle');
+  const hand = byId('hand'), action = byId('action');
+  const roles = ['建模', '编程', '论文'];
+  const segments = 36;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  let points, progress, drag, phase;
+
+  function reset() {
+    phase = 'sealed';
+    progress = 0;
+    drag = null;
+    points = Array.from({length: segments + 1}, (_, i) =>
+      [100 * i / segments, 12 + 1.4 * (i % 2 ? 1 : -1) + Math.random()]);
+    hand.replaceChildren();
+    hand.hidden = true;
+    pack.hidden = false;
+    handle.textContent = '向右撕 →';
+    action.textContent = '撕开卡包';
+    action.disabled = false;
+    byId('status').textContent = '';
+    drawSeam(0);
+  }
+
+  function drawSeam(p) {
+    progress = p;
+    const index = Math.min(segments - 1, Math.floor(p * segments));
+    const from = points[index], to = points[index + 1];
+    const tip = [100 * p, from[1] + (to[1] - from[1]) * (p * segments - index)];
+    const edge = points.slice(0, index + 1).concat([tip]);
+    const polygon = vertices => 'polygon(' + vertices.map(([x,y]) => x+'% '+y+'%').join(',') + ')';
+    byId('bodyFace').style.clipPath = polygon([[tip[0],0],[100,0],[100,100],[0,100],...edge]);
+    strip.style.clipPath = polygon([[0,0],[tip[0],0],...edge.slice().reverse()]);
+    strip.style.transformOrigin = tip[0]+'% '+tip[1]+'%';
+    strip.style.transform = 'rotate('+p*15+'deg)';
+    byId('meter').textContent = '封口 '+Math.round(100*p)+'%';
+  }
+
+  function deal() {
+    phase = 'dealt';
+    pack.hidden = true;
+    hand.hidden = false;
+    for (const [i, role] of roles.entries()) {
+      const card = document.createElement('button');
+      card.className = 'card';
+      card.innerHTML = '<span class="rotor" aria-hidden="true"><span class="back">✦</span><span class="front"></span></span>';
+      card.querySelector('.front').textContent = role;
+      card.setAttribute('aria-label','翻开第 '+(i+1)+' 张');
+      card.setAttribute('aria-pressed','false');
+      card.onclick = () => {
+        if (card.getAttribute('aria-pressed') === 'true') return;
+        card.setAttribute('aria-label',role);
+        card.setAttribute('aria-pressed','true');
+        byId('status').textContent = '第 '+(i+1)+' 张是'+role+'。';
+      };
+      hand.append(card);
+    }
+    action.disabled = false;
+    action.textContent = '再开一包';
+    byId('status').textContent = '三张卡背已就位，点击其中一张翻开。';
+    hand.firstElementChild.focus({preventScroll:true});
+  }
+
+  function finish() {
+    if (phase !== 'sealed') return;
+    phase = 'opening';
+    action.disabled = true;
+    const start = progress, since = performance.now();
+    function advance(now) {
+      const t = reduce.matches ? 1 : Math.min(1,(now-since)/420);
+      drawSeam(start + (1-start)*t);
+      if (t < 1) requestAnimationFrame(advance);
+      else deal();
+    }
+    requestAnimationFrame(advance);
+  }
+
+  handle.onpointerdown = event => {
+    if (phase !== 'sealed' || drag || event.button !== 0) return;
+    drag = {id:event.pointerId, x:event.clientX, p:progress, width:pack.offsetWidth};
+    handle.setPointerCapture(event.pointerId);
+  };
+  handle.onpointermove = event => {
+    if (!drag || drag.id !== event.pointerId || phase !== 'sealed') return;
+    const dx = event.clientX - drag.x;
+    if (dx <= 0 || (drag.p === 0 && dx < 8)) return;
+    handle.textContent = '';
+    drawSeam(Math.min(1,Math.max(progress, drag.p + dx/(drag.width*.85))));
+  };
+  function release(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    drag = null;
+    if (event.type === 'pointerup' && progress > .54) finish();
+  }
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    handle.addEventListener(event,release);
+  }
+  action.onclick = () => phase === 'dealt' ? reset() : finish();
+  reset();
+</script>
+</html>

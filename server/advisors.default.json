@@ -1,0 +1,151 @@
+[
+  {
+    "id": "tian-yubin",
+    "name": "田玉斌",
+    "title": "教授、中方主任",
+    "department": "计算数学与控制系",
+    "focus": "数理统计、试验设计、可靠性设计与优化",
+    "guidance": "数据统计、参数估计、实验方案优化和可靠性评价。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "tianyb@bit.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "zhang-ye",
+    "name": "张晔",
+    "title": "教授、博士生导师",
+    "department": "计算数学与控制系",
+    "focus": "数学物理反问题、数学建模与科学计算",
+    "guidance": "图像重建、参数反演、物理问题的数值求解，以及机器学习与数学模型的结合。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "ye.zhang@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "li-gongnong",
+    "name": "李工农",
+    "title": "副教授",
+    "department": "计算数学与控制系",
+    "guidance": "可向老师确认建模与编程指导方向，沟通计算、优化或控制类题目是否匹配。",
+    "contacts": [
+      {
+        "label": "院系咨询邮箱",
+        "value": "info@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "yang-jianxun",
+    "name": "杨建勋",
+    "title": "讲师、主任助理",
+    "department": "计算数学与控制系",
+    "guidance": "可咨询建模流程、计算实现和近期可指导的题目类型。",
+    "contacts": [
+      {
+        "label": "院系咨询邮箱",
+        "value": "info@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "ji-lina",
+    "name": "季丽娜",
+    "title": "讲师",
+    "department": "计算数学与控制系",
+    "focus": "概率论、分枝过程、测度值过程、相互作用粒子系统与随机方程",
+    "guidance": "随机过程、传播过程建模、随机模拟及不确定性分析。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "jiln@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "wang-chao",
+    "name": "王超",
+    "title": "高级讲师",
+    "department": "计算数学与控制系",
+    "focus": "计算电磁学、有限元方法、多重网格方法、反散射及偏微分方程数值解",
+    "guidance": "物理与工程建模、数值模拟、参数反演和有限元计算。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "wangchao@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "li-chun",
+    "name": "李春",
+    "title": "高级讲师",
+    "department": "计算数学与控制系",
+    "focus": "医学图像分析、计算机视觉、深度生成模型与多模态学习",
+    "guidance": "图像识别、分割与重建，多源数据融合，以及数据驱动建模。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "lichun2020@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "chen-yang",
+    "name": "陈阳",
+    "title": "讲师",
+    "department": "计算数学与控制系",
+    "focus": "机器学习、神经常微分方程、动力系统与最优控制",
+    "guidance": "连续时间系统预测、动态过程建模和机理模型与机器学习融合。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "chenyang@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "xu-yang",
+    "name": "徐阳",
+    "title": "高级讲师",
+    "department": "计算数学与控制系",
+    "focus": "视觉导航、图像处理、自动控制系统及工程应用",
+    "guidance": "Python 数据处理、时序预测、控制与工程系统建模。",
+    "contacts": [
+      {
+        "label": "官网公布邮箱",
+        "value": "xuyang0098@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "ilyutko-victor",
+    "name": "V.P. 伊利尤特科",
+    "alternateName": "Ilyutko Victor",
+    "title": "副教授",
+    "department": "计算数学与控制系",
+    "focus": "数值分析、数值方法、数学建模及数学物理问题",
+    "guidance": "数学模型的数值求解和验证，以及数学推导与算法实现。",
+    "contacts": [
+      {
+        "label": "院系咨询邮箱",
+        "value": "info@smbu.edu.cn"
+      }
+    ]
+  },
+  {
+    "id": "kamzolkin-dmitrii",
+    "name": "D.V. 卡姆佐尔金",
+    "alternateName": "Kamzolkin Dmitrii",
+    "title": "副教授",
+    "department": "计算数学与控制系",
+    "focus": "最优控制数值方法、微分博弈与带约束的动态优化",
+    "guidance": "资源分配、控制策略、路径与过程优化。",
+    "contacts": []
+  }
+]

@@ -1,0 +1,44 @@
+<view class="screen">
+  <view class="heading">我的</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <form class="card" wx:if="{{!viewer}}" bindsubmit="login">
+    <view class="title">{{registering ? '注册学生账号' : '学生登录'}}</view>
+    <view class="body muted">使用真实姓名与学号。已代注册的同学可直接登录。</view>
+    <label class="field"><text>真实姓名</text><input class="input" name="name" maxlength="64" /></label>
+    <label class="field"><text>学号（密码）</text><input class="input" name="studentId" password="{{true}}" maxlength="32" /></label>
+    <view class="flex">
+      <button class="btn" form-type="submit" loading="{{busy}}" disabled="{{busy}}">{{registering ? '注册' : '登录'}}</button>
+      <button class="btn secondary" bindtap="toggleAuth">{{registering ? '已有账号' : '注册账号'}}</button>
+    </view>
+  </form>
+  <block wx:else>
+    <view class="row"><text class="title">{{viewer.profile.name || viewer.username}}</text><button class="btn secondary" bindtap="logout">退出登录</button></view>
+    <view class="flex"><button class="btn" bindtap="team">我的队伍</button><button class="btn secondary" bindtap="inbox">申请与通知</button></view>
+    <form class="card" bindsubmit="save">
+      <view class="title">报名资料</view><view class="body muted">{{school}}</view>
+      <label class="field"><text>真实姓名</text><input class="input" name="name" value="{{form.name}}" maxlength="64" /></label>
+      <label class="field"><text>学号</text><input class="input" name="studentId" value="" placeholder="已登记可留空" maxlength="32" /></label>
+      <label class="field"><text>专业</text><input class="input" name="major" value="{{form.major}}" maxlength="64" /></label>
+      <label class="field"><text>年级</text><input class="input" name="grade" value="{{form.grade}}" maxlength="20" /></label>
+      <label class="field"><text>入学年份</text><input class="input" name="enrollmentYear" type="number" value="{{form.enrollmentYear}}" maxlength="4" /></label>
+      <label class="field"><text>电话号码</text><input class="input" name="phone" value="{{form.phone}}" maxlength="32" /></label>
+      <label class="field"><text>微信号（选填）</text><input class="input" name="wechat" value="{{form.wechat}}" maxlength="64" /></label>
+      <picker class="field" wx:for="{{options}}" wx:key="key" data-index="{{index}}" range="{{item.labels}}" value="{{item.selected}}" bindchange="pick">
+        <view class="input">{{item.key === 'gender' ? '性别' : item.key === 'role' ? '分工' : item.key === 'track' ? '赛题' : item.key === 'goal' ? '参赛目标' : '协作方式'}} · {{item.labels[item.selected]}}</view>
+      </picker>
+      <label class="field"><text>技能（选填）</text><input class="input" name="skills" value="{{form.skills}}" maxlength="100" /></label>
+      <label class="field"><text>自我介绍（选填）</text><textarea class="input" name="bio" value="{{form.bio}}" maxlength="300" /></label>
+      <view class="row field"><text>同意寻找队友</text><switch checked="{{form.visible}}" bindchange="visibility" /></view>
+      <button class="btn" form-type="submit" loading="{{busy}}" disabled="{{busy}}">保存报名资料</button>
+    </form>
+    <view class="card">
+      <view class="title">PDF 简历</view>
+      <view class="body muted">{{viewer.resume.filename || '尚未上传'}}</view>
+      <view class="flex">
+        <button class="btn secondary" bindtap="uploadResume">从微信文件选择</button>
+        <button wx:if="{{viewer.resume}}" class="btn secondary" bindtap="viewResume">查看</button>
+        <button wx:if="{{viewer.resume}}" class="btn danger" bindtap="removeResume">删除</button>
+      </view>
+    </view>
+  </block>
+</view>
