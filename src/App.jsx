@@ -178,7 +178,8 @@ export function App() {
     if (kind === 'person' && person) return [person.name, <PersonDetail skin={modal.skin} {...{ person, state, launch, show, go }} />];
     if (kind === 'connect') {
       const exchanges = (state.connections ?? []).filter((entry) => entry.senderId === id || entry.recipientId === id);
-      const contact = person ?? exchanges.find((entry) => entry.status === 'accepted');
+      const teammate = myTeam?.members.find((member) => member.userId === id && id !== viewer?.id);
+      const contact = person ?? teammate ?? exchanges.find((entry) => entry.status === 'accepted');
       const modes = availableExchangeModes(exchanges);
       if (contact && modes.length) return [t('向 {name} 申请交换联系方式', { name: contact.name }), <ContactExchangeForm
         viewer={viewer} modes={modes} preferredMode={modal.exchangeMode}

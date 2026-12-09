@@ -48,6 +48,24 @@ function RequestRow({ entry, onResolve, onEditProfile, onExchange, viewer }) {
   </li>;
 }
 
+function TeammateContact({ contact, onExchange, onInbox }) {
+  const { t } = useLanguage();
+  const { phone, wechat, pending, modes } = contact;
+  return <>
+    {phone && <div className="small">{t('电话')} <a href={`tel:${phone.replace(/[ ()-]/g, '')}`}>{phone}</a></div>}
+    {wechat && <div className="small">{t('微信号')} {wechat}</div>}
+    {pending ? <div className="row match-actions">
+      <Button variant="outline" className="sm" onClick={onInbox}>
+        {t(pending === 'incoming' ? '处理交换申请' : '查看交换申请')}
+      </Button>
+    </div> : modes.length > 0 && <div className="row match-actions">
+      <Button variant="outline" className="sm" onClick={onExchange}>
+        {t(phone || wechat ? '继续交换联系方式' : '申请交换联系方式')}
+      </Button>
+    </div>}
+  </>;
+}
+
 export function MyTeam({ state, inboxOnly, show, launch, go, onResolve, notify }) {
   const { t } = useLanguage();
   const { viewer, myTeam } = state;
@@ -105,7 +123,10 @@ export function MyTeam({ state, inboxOnly, show, launch, go, onResolve, notify }
             <div className="card"><h2>{t("队员")}</h2>
               <MemberSlots team={myTeam} onRemove={captain
                 ? (id) => show({ kind: 'remove-member', teamId: myTeam.id, id }) : undefined}
-                onEditRole={captain ? (id) => show({ kind: 'edit-member-role', teamId: myTeam.id, id }) : undefined} />
+                onEditRole={captain ? (id) => show({ kind: 'edit-member-role', teamId: myTeam.id, id }) : undefined}
+                renderContact={({ userId, contactExchange }) => contactExchange && <TeammateContact
+                  contact={contactExchange} onInbox={() => go('inbox')}
+                  onExchange={() => launch({ kind: 'connect', id: userId })} />} />
               <div className="row match-actions">
                 {captain && myTeam.members.length > 1 && <Button variant="outline" className="sm"
                   onClick={() => show({ kind: 'transfer-captain', teamId: myTeam.id })}>{t('转让队长')}</Button>}

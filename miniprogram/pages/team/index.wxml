@@ -9,6 +9,23 @@
       <view class="body">{{team.description}}</view>
       <view class="stack" wx:for="{{team.members}}" wx:key="userId">
         <text>{{item.name}} · {{item.role}} {{item.userId === team.captainId ? '（队长）' : ''}}</text>
+        <block wx:if="{{item.contactExchange}}">
+          <view class="body" wx:if="{{item.contactExchange.phone}}">手机号 {{item.contactExchange.phone}}
+            <text data-value="{{item.contactExchange.phone}}" bindtap="copyContact">复制</text>
+          </view>
+          <view class="body" wx:if="{{item.contactExchange.wechat}}">微信号 {{item.contactExchange.wechat}}
+            <text data-value="{{item.contactExchange.wechat}}" bindtap="copyContact">复制</text>
+          </view>
+          <view class="flex" wx:if="{{item.contactExchange.pending || item.contactExchange.modes.length}}">
+            <button wx:if="{{item.contactExchange.pending}}" class="btn secondary" bindtap="inbox">
+              {{item.contactExchange.pending === 'incoming' ? '处理交换申请' : '查看交换申请'}}
+            </button>
+            <button wx:elif="{{item.contactExchange.modes.length}}" class="btn secondary" data-id="{{item.userId}}"
+              bindtap="exchangeContact" disabled="{{exchangeBusy}}">
+              {{item.contactExchange.phone || item.contactExchange.wechat ? '继续交换联系方式' : '申请交换联系方式'}}
+            </button>
+          </view>
+        </block>
         <view class="flex" wx:if="{{captain}}">
           <button class="btn secondary" data-id="{{item.userId}}" bindtap="changeRole">调整分工</button>
           <button class="btn secondary" wx:if="{{item.userId !== team.captainId}}" data-id="{{item.userId}}" data-name="{{item.name}}" bindtap="transfer">设为队长</button>

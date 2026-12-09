@@ -152,7 +152,7 @@ export function MemberRoleForm({ team, member, requests, onSave, onCancel }) {
   </Form>;
 }
 
-export function MemberSlots({ team, onRemove, onEditRole }) {
+export function MemberSlots({ team, onRemove, onEditRole, renderContact }) {
   const { t } = useLanguage();
   return <div>{roles.map((role) => {
     const member = team.members.find((item) => item.role === role);
@@ -161,6 +161,7 @@ export function MemberSlots({ team, onRemove, onEditRole }) {
       <div><strong>{member?.name || t("待补位")}</strong>
         {member && <> <span className="muted small">{member.userId === team.captainId ? t("队长") : t("队员")}</span></>}
         {email && <a href={`mailto:${email}`} className="member-email"><Mail size={14} />{email}</a>}
+        {member && renderContact?.(member)}
       </div><div className="row">
         {!!member?.hasResume && <ResumeLink userId={member.userId} className="btn sm" />}
         {onEditRole && member ? <button type="button" className="pill member-role-edit"

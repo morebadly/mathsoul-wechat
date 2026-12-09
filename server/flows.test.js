@@ -194,6 +194,45 @@ test('only mutual consent exchanges submitted phone and WeChat details', async (
   });
 });
 
+test('members of a completed team can exchange contacts without a public card', async () => {
+  await withDemo(async ({ guest, login, store }) => {
+    const captain = await login('captain');
+    const member = await login('member');
+    const outsider = await login('observer');
+    const { myTeam, viewer: first } = (await captain('/state')).data;
+    const { viewer: second } = (await member('/state')).data;
+    const phone = '00000012345';
+    store.run('UPDATE profiles SET visible = 0 WHERE userId = ?', first.id);
+    assert.equal((await member(`/people/${first.id}/connect`, 'POST', { exchangeMode: 'phone' })).status, 404);
+    assert.equal((await member('/teams/join', 'POST', { code: myTeam.inviteCode, role: '编程' })).status, 200);
+    assert.equal((await member('/state')).data.myTeam.completed, true);
+    assert.equal((await captain('/state')).data.people.some(({ id }) => id === second.id), false);
+    store.run('UPDATE registrant_details SET phone = ? WHERE userId = ?', phone, second.id);
+    const endpoint = `/people/${first.id}/connect`;
+    assert.equal((await member(endpoint, 'POST', { exchangeMode: 'phone' })).status, 200);
+    assert.equal((await member(endpoint, 'POST', { exchangeMode: 'phone' })).status, 409);
+
+    const pending = (await captain('/state')).data.connections[0];
+    assert.equal(pending.phone, null);
+    assert.equal(pending.wechat, null);
+    const resolution = `/connections/${pending.id}`;
+    assert.equal((await outsider(resolution, 'POST', { action: 'accept' })).status, 403);
+
+    const originalPhone = store.get('SELECT phone FROM registrant_details WHERE userId = ?', first.id).phone;
+    store.run("UPDATE registrant_details SET phone = '' WHERE userId = ?", first.id);
+    const missing = await captain(resolution, 'POST', { action: 'accept' });
+    assert.equal(missing.status, 409);
+    assert.match(missing.data.error, /电话号码/);
+    store.run('UPDATE registrant_details SET phone = ? WHERE userId = ?', originalPhone, first.id);
+    assert.equal((await captain(resolution, 'POST', { action: 'accept' })).status, 200);
+    assert.equal((await captain('/state')).data.connections[0].phone, phone);
+    assert.equal((await member('/state')).data.connections[0].phone, originalPhone);
+    for (const client of [guest, outsider]) {
+      assert.doesNotMatch(JSON.stringify((await client('/state')).data), new RegExp(phone));
+    }
+  });
+});
+
 test('phone-only and WeChat-only exchanges hide unselected details', async () => {
   await withDemo(async ({ login }) => {
     const captain = await login('captain');

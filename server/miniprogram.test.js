@@ -23,12 +23,17 @@ async function localApi(t) {
 function miniProgram(origin) {
   const storage = new Map();
   const modules = new Map();
+  const actionSheets = [];
   const wx = {
     getStorageSync: (key) => storage.get(key),
     setStorageSync: (key, value) => storage.set(key, value),
     removeStorageSync: (key) => storage.delete(key),
     showToast() {},
     showModal: ({ success }) => success({ confirm: true }),
+    showActionSheet: ({ itemList, success }) => {
+      actionSheets.push(Array.from(itemList));
+      success({ tapIndex: 0 });
+    },
     async request({ url, method, data, header, success, fail }) {
       try {
         const response = await fetch(origin + new URL(url).pathname + new URL(url).search, {
@@ -60,7 +65,7 @@ function miniProgram(origin) {
   }
   const root = fileURLToPath(new URL('../miniprogram/', import.meta.url));
   return { page: (name) => load(resolve(root, 'pages', name, 'index.js')),
-    api: load(resolve(root, 'utils', 'api.js')), storage };
+    api: load(resolve(root, 'utils', 'api.js')), storage, actionSheets };
 }
 
 const submit = (value) => ({ detail: { value } });
@@ -132,6 +137,71 @@ test('native registration, advisor selection and captain transfer share the webs
   assert.equal(revoked.viewer, null);
   await member.api.signIn('login', bob);
   assert.equal((await member.api.request('/state')).viewer.id, browser.viewer.id);
+});
+
+test('native teammates exchange selected contact details through the team and inbox pages', async (t) => {
+  const origin = await localApi(t);
+  const captain = miniProgram(origin);
+  const teammate = miniProgram(origin);
+  const third = miniProgram(origin);
+  const profiles = [[captain, '测试队长', '000999003', '建模', '00000000303', 'captain_fixture'],
+    [teammate, '测试队员甲', '000999004', '编程', '00000000404', 'teammate_fixture'],
+    [third, '测试队员乙', '000999005', '论文', '00000000505', 'third_fixture']];
+  const preferences = { track: 'A题', goal: '初次体验', collaboration: '线上协作' };
+  for (const [client, name, studentId, role, phone, wechat] of profiles) {
+    await client.api.signIn('register', { name, studentId });
+    await client.api.request('/profile', { method: 'PUT', data: { ...preferences, name, role, major: '数学',
+      grade: '大二', visible: false, registration: { gender: '其他', enrollmentYear: '2025', phone, wechat } } });
+  }
+  await captain.api.request('/teams', { method: 'POST', data: { ...preferences, name: '队内交换测试队',
+    role: '建模', school: '示例大学', description: '测试同意流程', recruiting: true } });
+  const { viewer: lead, myTeam } = await captain.api.request('/state');
+  await teammate.api.request('/teams/join', { method: 'POST', data: { code: myTeam.inviteCode, role: '编程' } });
+  await third.api.request('/teams/join', { method: 'POST', data: { code: myTeam.inviteCode, role: '论文' } });
+  const sender = teammate.page('team');
+  const recipient = captain.page('team');
+  await sender.onShow();
+  assert.equal(sender.data.team.completed, true);
+  const memberId = sender.data.viewer.id;
+  const contact = (page, peerId) => page.data.team.members.find(({ userId }) => userId === peerId).contactExchange;
+  assert.equal(contact(sender, memberId), undefined);
+
+  await sender.exchangeContact(tap({ id: lead.id }));
+  assert.deepEqual(teammate.actionSheets.at(-1), ['手机号', '微信号', '手机号和微信号']);
+  assert.equal(sender.data.error, '');
+  assert.equal(contact(sender, lead.id).pending, 'outgoing');
+  await recipient.onShow();
+  assert.equal(contact(recipient, memberId).pending, 'incoming');
+  assert.equal(contact(recipient, memberId).phone, '');
+  assert.equal(contact(recipient, memberId).wechat, '');
+
+  const inbox = captain.page('inbox');
+  const accept = async () => {
+    await inbox.onShow();
+    const pending = inbox.data.entries.find(({ incoming, status }) => incoming && status === 'pending');
+    await inbox.resolve(tap({ key: pending.key, action: 'accept' }));
+    assert.equal(inbox.data.entries.find(({ key }) => key === pending.key).status, 'accepted');
+  };
+  await accept();
+  await sender.onShow();
+  await recipient.onShow();
+  assert.equal(contact(sender, lead.id).phone, '00000000303');
+  assert.equal(contact(recipient, memberId).phone, '00000000404');
+  assert.equal(contact(recipient, memberId).wechat, '');
+  assert.equal(contact(recipient, memberId).pending, null);
+
+  await sender.exchangeContact(tap({ id: lead.id }));
+  assert.deepEqual(teammate.actionSheets.at(-1), ['微信号', '手机号和微信号']);
+  await accept();
+  await sender.onShow();
+  assert.equal(contact(sender, lead.id).wechat, 'captain_fixture');
+  assert.equal(contact(sender, lead.id).modes.length, 0);
+
+  const other = await third.api.request('/state');
+  assert.equal(other.connections.length, 0);
+  assert.doesNotMatch(JSON.stringify(other), /00000000303|00000000404|captain_fixture|teammate_fixture/);
+  const recipientState = await captain.api.request('/state');
+  assert.doesNotMatch(JSON.stringify(recipientState.teams), /contactExchange|00000000404|teammate_fixture/);
 });
 
 test('Chances snapshot serves searchable data and eligible three-card packs', async (t) => {

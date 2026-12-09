@@ -28,7 +28,7 @@ Page({
       await request(entry.endpoint + entry.id, { method: 'POST', data: { action } });
       toast('已更新');
       await this.onShow();
-    } catch (error) { report(error); }
+    } catch (error) { this.setData({ error: error.message }); report(error); }
   },
   copy({ currentTarget }) { wx.setClipboardData({ data: currentTarget.dataset.value }); },
 });

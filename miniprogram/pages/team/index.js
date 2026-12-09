@@ -4,7 +4,7 @@ const { choose, confirm, formatOptions, report, toast } = require('../../utils/u
 Page({
   data: { viewer: null, team: null, captain: false, editing: false, code: '', selectedRole: 0,
     roles: [], form: {}, selectors: [], advisorEntries: [], advisorLabels: [], advisorIndex: 0,
-    recruiting: true, error: '', busy: false },
+    recruiting: true, error: '', busy: false, exchangeBusy: false, exchangeModes: {} },
   onLoad(options) { this.setData({ code: options.code || '' }); },
   async onShow() {
     try {
@@ -26,11 +26,13 @@ Page({
         Math.max(0, advisorEntries.findIndex((entry) => entry?.id && entry.id === team?.advisor?.id));
       this.setData({ team, viewer: state.viewer, captain: team?.captainId === state.viewer?.id && Boolean(team),
         roles: options.roles, selectedRole: options.roles.indexOf(form.role), form, selectors,
-        advisorEntries, advisorLabels, advisorIndex, recruiting: team?.recruiting ?? true, error: '' });
+        advisorEntries, advisorLabels, advisorIndex, recruiting: team?.recruiting ?? true,
+        exchangeModes: options.exchangeModes, error: '' });
     } catch (error) { this.setData({ error: error.message }); }
   },
   profile() { wx.switchTab({ url: '/pages/profile/index' }); },
   advisor() { wx.navigateTo({ url: '/pages/advisors/index' }); },
+  inbox() { wx.navigateTo({ url: '/pages/inbox/index' }); },
   edit() { this.setData({ editing: !this.data.editing }); },
   recruitment({ detail }) { this.setData({ recruiting: detail.value }); },
   selectRole({ detail }) { this.setData({ selectedRole: Number(detail.value) }); },
@@ -70,6 +72,26 @@ Page({
       role: this.data.roles[this.data.selectedRole] }, '已加入队伍');
   },
   copyCode() { if (this.data.team?.inviteCode) wx.setClipboardData({ data: this.data.team.inviteCode }); },
+  copyContact({ currentTarget }) { wx.setClipboardData({ data: currentTarget.dataset.value }); },
+  async exchangeContact({ currentTarget }) {
+    if (this.data.exchangeBusy) return;
+    const { team, exchangeModes } = this.data;
+    const teammate = team?.members.find(({ userId }) => userId === Number(currentTarget.dataset.id));
+    const modes = teammate?.contactExchange?.modes;
+    if (!modes?.length) return;
+    this.setData({ exchangeBusy: true, error: '' });
+    try {
+      const index = await choose(modes.map((mode) => exchangeModes[mode].label));
+      if (index == null) return;
+      const mode = modes[index];
+      const label = exchangeModes[mode].label;
+      if (!await confirm('申请交换' + label, '对方同意后，你和' + teammate.name + '可以查看彼此的' + label + '。')) return;
+      await request('/people/' + teammate.userId + '/connect', { method: 'POST', data: { exchangeMode: mode } });
+      await this.onShow();
+      toast('交换申请已发送');
+    } catch (error) { this.setData({ error: error.message }); report(error); }
+    finally { this.setData({ exchangeBusy: false }); }
+  },
   async transfer({ currentTarget }) {
     const { id, name } = currentTarget.dataset;
     if (!await confirm('转让队长', '将队长权限转给 ' + name + '？转让后你仍是队员。')) return;

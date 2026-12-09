@@ -373,6 +373,21 @@ export function openStore(path, advisorPath) {
       LEFT JOIN connection_contacts shared ON shared.connectionId = c.id AND shared.userId = u.id AND c.status = 'accepted'
       WHERE c.senderId = ? OR c.recipientId = ? ORDER BY c.createdAt DESC, c.id DESC`,
     `%${internalEmailSuffix}`, user.id, user.id, user.id) : [];
+    if (myTeam) {
+      myTeam.members = myTeam.members.map((member) => {
+        if (member.userId === user.id) return member;
+        const exchanges = connections.filter(({ senderId, recipientId }) =>
+          senderId === member.userId || recipientId === member.userId);
+        const accepted = exchanges.filter(({ status }) => status === 'accepted');
+        const pending = exchanges.find(({ status }) => status === 'pending');
+        return { ...member, contactExchange: {
+          modes: availableExchangeModes(exchanges),
+          phone: accepted.find(({ phone }) => phone)?.phone ?? '',
+          wechat: accepted.find(({ wechat }) => wechat)?.wechat ?? '',
+          pending: pending ? (pending.recipientId === user.id ? 'incoming' : 'outgoing') : null,
+        } };
+      });
+    }
     return { viewer, teams, people, myTeam, requests, relatedTeams, connections, advisors: user ? advisorChoices : [] };
   }
 
@@ -663,8 +678,13 @@ export function openStore(path, advisorPath) {
         if (!availableExchangeModes(existing).includes(mode)) {
           throw new InputError('这个项目已交换，或已有一条待处理的申请。', 409);
         }
-        if (!existing.length && (!profile(recipientId)?.visible || membership(recipientId))) {
-          throw new InputError('该队友当前没有公开招募名片。', 404);
+        if (!existing.length) {
+          const recipient = profile(recipientId);
+          const recipientMembership = membership(recipientId);
+          const teammate = recipientMembership && membership(senderId)?.teamId === recipientMembership.teamId;
+          if (!recipient || (!teammate && (!recipient.visible || recipientMembership))) {
+            throw new InputError('该队友当前没有公开招募名片。', 404);
+          }
         }
         const { lastInsertRowid } = run(`INSERT INTO connections (senderId, recipientId, message, exchangeMode, createdAt) VALUES (?, ?, ?, ?, ?)`,
           senderId, recipientId, message, mode, Date.now());
