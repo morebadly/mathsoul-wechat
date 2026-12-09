@@ -30,6 +30,7 @@
         <view wx:if="{{item.bio || item.skills}}" class="body">{{item.bio}} {{item.skills}}</view>
         <view class="flex">
           <button wx:if="{{item.hasResume}}" class="btn secondary" data-id="{{item.id}}" bindtap="resume">查看简历</button>
+          <button class="btn secondary" data-id="{{item.id}}" bindtap="message">发私信</button>
           <button wx:if="{{myTeam.captainId === viewer.id && myTeam.recruiting && !myTeam.completed}}"
             class="btn secondary" data-id="{{item.id}}" bindtap="invite">邀请入队</button>
           <button class="btn secondary" data-id="{{item.id}}" bindtap="connect">交换联系方式</button>

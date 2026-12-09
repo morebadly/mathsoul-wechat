@@ -13,7 +13,11 @@
   </form>
   <block wx:else>
     <view class="row"><text class="title">{{viewer.profile.name || viewer.username}}</text><button class="btn secondary" bindtap="logout">退出登录</button></view>
-    <view class="flex"><button class="btn" bindtap="team">我的队伍</button><button class="btn secondary" bindtap="inbox">申请与通知</button></view>
+    <view class="flex">
+      <button class="btn" bindtap="team">我的队伍</button>
+      <button class="btn secondary" bindtap="inbox">申请与通知</button>
+      <button class="btn secondary" bindtap="messages">私信{{unreadMessages ? '（' + unreadMessages + '）' : ''}}</button>
+    </view>
     <form class="card" bindsubmit="save">
       <view class="title">报名资料</view><view class="body muted">{{school}}</view>
       <label class="field"><text>真实姓名</text><input class="input" name="name" value="{{form.name}}" maxlength="64" /></label>

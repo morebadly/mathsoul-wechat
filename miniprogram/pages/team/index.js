@@ -33,6 +33,7 @@ Page({
   profile() { wx.switchTab({ url: '/pages/profile/index' }); },
   advisor() { wx.navigateTo({ url: '/pages/advisors/index' }); },
   inbox() { wx.navigateTo({ url: '/pages/inbox/index' }); },
+  message({ currentTarget }) { wx.navigateTo({ url: '/pages/messages/index?peer=' + currentTarget.dataset.id }); },
   edit() { this.setData({ editing: !this.data.editing }); },
   recruitment({ detail }) { this.setData({ recruiting: detail.value }); },
   selectRole({ detail }) { this.setData({ selectedRole: Number(detail.value) }); },

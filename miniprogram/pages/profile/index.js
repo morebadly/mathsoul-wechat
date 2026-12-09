@@ -2,7 +2,7 @@ const { request, signIn, signOut, openResume } = require('../../utils/api');
 const { confirm, formatOptions, report, toast } = require('../../utils/ui');
 
 Page({
-  data: { viewer: null, myTeam: null, registering: false, form: {}, options: [], school: '', error: '', busy: false },
+  data: { viewer: null, myTeam: null, registering: false, form: {}, options: [], school: '', error: '', busy: false, unreadMessages: 0 },
   async onShow() {
     try {
       const [state, options] = await Promise.all([request('/state'), request('/app-options')]);
@@ -12,7 +12,8 @@ Page({
       const choices = formatOptions(options, true).map((choice) => ({
         ...choice, selected: Math.max(0, choice.values.indexOf(form[choice.key])),
       }));
-      this.setData({ viewer, myTeam: state.myTeam, school: options.school, form, options: choices, error: '' });
+      this.setData({ viewer, myTeam: state.myTeam, school: options.school, form, options: choices, error: '',
+        unreadMessages: state.unreadMessages || 0 });
     } catch (error) { this.setData({ error: error.message }); }
   },
   toggleAuth() { this.setData({ registering: !this.data.registering, error: '' }); },
@@ -52,6 +53,7 @@ Page({
   },
   team() { wx.navigateTo({ url: '/pages/team/index' }); },
   inbox() { wx.navigateTo({ url: '/pages/inbox/index' }); },
+  messages() { wx.navigateTo({ url: '/pages/messages/index' }); },
   uploadResume() {
     wx.chooseMessageFile({ count: 1, type: 'file', extension: ['pdf'], success: ({ tempFiles }) => {
       const file = tempFiles[0];

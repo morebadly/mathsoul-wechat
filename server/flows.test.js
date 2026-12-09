@@ -233,6 +233,62 @@ test('members of a completed team can exchange contacts without a public card', 
   });
 });
 
+test('private messages are isolated to participants and safely support retries and read cursors', async () => {
+  await withDemo(async ({ guest, login, store }) => {
+    const captain = await login('captain');
+    const member = await login('member');
+    const admin = await login('admin');
+    const outsider = await login('observer');
+    const { myTeam, viewer: first } = (await captain('/state')).data;
+    const { viewer: second } = (await member('/state')).data;
+    const toCaptain = `/messages/${first.id}`;
+    const toMember = `/messages/${second.id}`;
+    const input = { body: '  队内讨论\n请看第一题！  ', clientId: 'fixture-private-message-1' };
+    assert.equal((await guest('/messages')).status, 401);
+    assert.equal((await outsider(toCaptain)).status, 403);
+    assert.equal((await member(toCaptain, 'POST', input)).status, 404);
+    assert.equal((await captain(toMember, 'POST', { body: '打个招呼', clientId: 'opening-message' })).status, 200);
+    assert.equal((await member('/teams/join', 'POST', { code: myTeam.inviteCode, role: '编程' })).status, 200);
+    assert.equal((await member(toCaptain, 'POST', { ...input, body: '  ' })).status, 400);
+    assert.equal((await member(toCaptain, 'POST', { ...input, body: 'a'.repeat(1001) })).status, 400);
+    assert.equal((await member(toMember, 'POST', input)).status, 400);
+    const results = await Promise.all([member(toCaptain, 'POST', input), member(toCaptain, 'POST', input)]);
+    assert.equal(results[0].status, 200);
+    assert.equal(results[1].data.id, results[0].data.id);
+    assert.equal((await member(toCaptain, 'POST', { ...input, body: '不同的内容' })).status, 409);
+
+    const thread = await captain(toMember);
+    const { id } = thread.data.messages.at(-1);
+    assert.equal(thread.data.messages.length, 2);
+    assert.equal(thread.data.messages.at(-1).body, input.body.trim());
+    assert.equal((await captain('/state')).data.unreadMessages, 1);
+    assert.equal((await captain('/messages')).data.threads[0].unread, 1);
+    assert.equal((await admin(toCaptain)).status, 403);
+    assert.equal((await admin('/messages')).data.threads.length, 0);
+    assert.equal((await outsider('/messages')).data.threads.length, 0);
+    assert.equal((await outsider(toMember + '/read', 'POST', { through: id })).data.unreadMessages, 0);
+    assert.equal((await captain('/messages/unread')).data.unreadMessages, 1);
+
+    const later = await member(toCaptain, 'POST', { body: '下一条', clientId: 'fixture-private-message-2' });
+    assert.equal((await captain(toMember + '/read', 'POST', { through: id })).data.unreadMessages, 1);
+    assert.equal((await captain(toMember + '?after=' + id)).data.messages[0].id, later.data.id);
+    assert.equal((await captain(toMember + '/read', 'POST', { through: later.data.id })).data.unreadMessages, 0);
+    assert.equal((await member('/messages/unread')).data.unreadMessages, 1);
+    assert.doesNotMatch(JSON.stringify((await admin('/state')).data), /队内讨论|下一条/);
+
+    const seed = store.db.prepare(`INSERT INTO private_messages (senderId, recipientId, body, clientId, createdAt)
+      VALUES (?, ?, '历史记录', ?, ?)`);
+    for (let number = 0; number < 41; number++) seed.run(first.id, second.id, 'history-fixture-' + number, Date.now());
+    const newest = (await captain(toMember)).data;
+    assert.equal(newest.messages.length, 40);
+    assert.equal(newest.hasMore, true);
+    const history = (await captain(toMember + '?before=' + newest.messages[0].id)).data;
+    assert.equal(history.messages.length, 4);
+    assert.equal(history.hasMore, false);
+    assert.ok(history.messages.at(-1).id < newest.messages[0].id);
+  });
+});
+
 test('phone-only and WeChat-only exchanges hide unselected details', async () => {
   await withDemo(async ({ login }) => {
     const captain = await login('captain');

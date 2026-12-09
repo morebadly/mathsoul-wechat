@@ -124,9 +124,12 @@ export function MyTeam({ state, inboxOnly, show, launch, go, onResolve, notify }
               <MemberSlots team={myTeam} onRemove={captain
                 ? (id) => show({ kind: 'remove-member', teamId: myTeam.id, id }) : undefined}
                 onEditRole={captain ? (id) => show({ kind: 'edit-member-role', teamId: myTeam.id, id }) : undefined}
-                renderContact={({ userId, contactExchange }) => contactExchange && <TeammateContact
-                  contact={contactExchange} onInbox={() => go('inbox')}
-                  onExchange={() => launch({ kind: 'connect', id: userId })} />} />
+                renderContact={({ userId, contactExchange }) => userId !== viewer.id && <>
+                  <div className="row match-actions"><Button variant="outline" className="sm"
+                    onClick={() => launch({ kind: 'message', id: userId })}>{t('发私信')}</Button></div>
+                  {contactExchange && <TeammateContact contact={contactExchange} onInbox={() => go('inbox')}
+                    onExchange={() => launch({ kind: 'connect', id: userId })} />}
+                </>} />
               <div className="row match-actions">
                 {captain && myTeam.members.length > 1 && <Button variant="outline" className="sm"
                   onClick={() => show({ kind: 'transfer-captain', teamId: myTeam.id })}>{t('转让队长')}</Button>}

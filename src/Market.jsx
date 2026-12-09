@@ -112,6 +112,7 @@ function SoloCard({ person, reasons, state, show, launch }) {
       {reasons.length > 0 && <p className="why">{reasons.map((reason) => t(reason)).join(' · ')}</p>}
       <div className="row match-actions">
         <Button variant="outline" className="sm" onClick={() => show({kind:'person', id:person.id})}>{t("查看名片")}<ArrowUpRight size={14}/></Button>
+        <Button variant="outline" className="sm" onClick={() => launch({ kind: 'message', id: person.id })}>{t('发私信')}</Button>
         {!pending && (invite || !connected) && <Button className="sm" onClick={() => launch({ kind:invite?'invite':'connect', id:person.id })}>
           {invite ? t("邀请加入") : t("申请交换联系方式")}</Button>}
       </div>

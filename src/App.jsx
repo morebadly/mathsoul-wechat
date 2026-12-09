@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, ArrowUpRight, Megaphone } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ArrowUpRight, Megaphone, MessageCircle } from 'lucide-react';
 import { PackPage } from './pack/PackPage.jsx';
 import { availableExchangeModes, missingRegistrationField, siteName } from '../shared/options.js';
 import { StudentAuthForm } from './AuthForms.jsx';
 import { api } from './api.js';
 import { Market } from './Market.jsx';
+import { MessagesPage } from './MessagesPage.jsx';
 import { AccountPage, PersonalPage } from './MemberPages.jsx';
 import { ContactExchangeForm, JoinForm, MemberRoleForm, PersonDetail, ProfilePage, RequestForm, TeamDetail, TeamForm } from './Forms.jsx';
 import { Button, Dialog, Empty, Field, Form, SelectBox } from './ui.jsx';
@@ -14,7 +15,7 @@ const routes = {
   pack: '#/', directory: '#/lobby', profile: '#/profile', prefs: '#/profile/edit',
   recruiting: '#/lobby/teams', advisors: '#/lobby/advisors',
   opportunities: '#/lobby/opportunities',
-  team: '#/profile/team', inbox: '#/profile/inbox', account: '#/account',
+  team: '#/profile/team', inbox: '#/profile/inbox', messages: '#/messages', account: '#/account',
   register: '#/register',
   admin: '#/account/admin', 'admin-students': '#/account/students',
 };
@@ -26,14 +27,15 @@ const oldRoutes = {
 const requiresTeamless = ['create', 'join', 'apply'];
 const requiresRegistration = [...requiresTeamless, 'invite', 'connect'];
 const sharedCode = () => /^#\/join\/([a-z\d]+)$/i.exec(window.location.hash)?.[1];
+const messagePeer = () => Number(/^#\/messages\/([1-9]\d*)$/.exec(window.location.hash)?.[1]) || null;
 const currentPage = () => Object.keys(routes).find(key => routes[key] === window.location.hash)
-  ?? oldRoutes[window.location.hash] ?? (sharedCode() ? 'team' : 'pack');
+  ?? oldRoutes[window.location.hash] ?? (messagePeer() ? 'messages' : sharedCode() ? 'team' : 'pack');
 
 function Header({ page, state }) {
   const { t, language, toggleLanguage } = useLanguage();
   const section = ['prefs','team'].includes(page) ? 'profile' :
     ['advisors','recruiting','opportunities'].includes(page) ? 'directory' : ['register','admin','admin-students'].includes(page) ? 'account' : page;
-  const items = [['pack','抽卡找队友'],['directory','组队大厅'],['profile','个人主页'],['inbox','申请与通知'],
+  const items = [['pack','抽卡找队友'],['directory','组队大厅'],['profile','个人主页'],['inbox','申请与通知'],['messages','私信'],
     ['account', state?.viewer ? '账号管理' : '登录 / 注册']];
   const pending = (state?.requests ?? []).filter(r => r.status === 'pending' && (r.kind === 'application') === !!r.asCaptain).length
     + (state?.connections ?? []).filter(r => r.status === 'pending' && r.recipientId === state.viewer?.id).length;
@@ -42,11 +44,13 @@ function Header({ page, state }) {
     <nav id="nav" aria-label={t("主导航")}>
       {items.map(([key,source]) => {
         const label = t(source);
+        const count = key === 'inbox' ? pending : key === 'messages' ? state?.unreadMessages ?? 0 : 0;
+        const Icon = key === 'inbox' ? Megaphone : key === 'messages' ? MessageCircle : null;
+        const title = count ? t(key === 'inbox' ? '申请与通知 · {count} 项待处理' : '私信 · {count} 条未读', { count }) : label;
         return <a key={key} href={routes[key]} aria-current={section === key ? 'page' : undefined}
         className={section === key ? 'on' : undefined} data-nav={key}
-        aria-label={key === 'inbox' ? label : undefined}
-        title={key === 'inbox' ? (pending ? t('申请与通知 · {count} 项待处理', { count: pending }) : label) : undefined}>
-        {key === 'inbox' ? <><Megaphone size={20} aria-hidden="true"/>{pending > 0 && <span className="notification-count">{pending}</span>}</> : label}
+        aria-label={Icon ? title : undefined} title={Icon ? title : undefined}>
+        {Icon ? <><Icon size={20} aria-hidden="true"/>{count > 0 && <span className="notification-count">{count > 99 ? '99+' : count}</span>}</> : label}
         {key === 'account' && <ArrowUpRight size={15}/>}</a>;
       })}
       <button className="nav-language" type="button" onClick={toggleLanguage}
@@ -62,12 +66,31 @@ export function App() {
   const [state, setState] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [page, setPage] = useState(currentPage);
+  const [peerId, setPeerId] = useState(messagePeer);
   const [modal, show] = useState(null);
   const [afterProfile, setAfterProfile] = useState(null);
   const [notice, setNotice] = useState(null);
   const refreshNumber = useRef(0);
   const noticeTimer = useRef(null);
   const handledCode = useRef(null);
+  const viewerId = state?.viewer?.id;
+  const updateUnread = useCallback((count) => {
+    setState((current) => current?.viewer && current.viewer.id === viewerId && current.unreadMessages !== count
+      ? { ...current, unreadMessages: count } : current);
+  }, [viewerId]);
+
+  useEffect(() => {
+    if (!viewerId) return undefined;
+    let active = true;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const result = await api('/messages/unread');
+        if (active) updateUnread(result.unreadMessages);
+      } catch { /* The next refresh will retry. */ }
+    }, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [viewerId, updateUnread]);
 
   async function refresh() {
     const number = ++refreshNumber.current;
@@ -103,6 +126,7 @@ export function App() {
   useEffect(() => {
     function route() {
       setPage(currentPage());
+      setPeerId(messagePeer());
       window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', route);
@@ -121,13 +145,18 @@ export function App() {
 
   function launch(intent, snapshot = state) {
     if (!snapshot.viewer) return show({ kind: 'login', resume: intent });
+    if (intent.kind === 'message' && snapshot.viewer.profile) {
+      show(null);
+      window.location.hash = routes.messages + '/' + intent.id;
+      return;
+    }
     if (requiresTeamless.includes(intent.kind) && snapshot.myTeam) {
       show(null);
       go('team');
       return notify('你已经在一支队伍里。');
     }
     const { profile, hasStudentId } = snapshot.viewer;
-    const missing = requiresRegistration.includes(intent.kind) ? missingRegistrationField(snapshot.viewer)
+    const missing = intent.kind === 'message' ? '报名资料' : requiresRegistration.includes(intent.kind) ? missingRegistrationField(snapshot.viewer)
       : !profile ? '组队偏好' : !hasStudentId ? '学号' : null;
     if (missing) {
       setAfterProfile(intent);
@@ -266,6 +295,8 @@ export function App() {
           onSelectAdvisor={(id) => update(`/teams/${state.myTeam.id}/advisor`, 'PUT', { id }, '已更新队伍的指导老师。')} />}
         {['profile','team','inbox'].includes(page) && <PersonalPage key={state.viewer?.id ?? 'guest'} {...{page, state, show, launch, go, notify}}
           onResolve={(id, action, connection) => update(`/${connection ? 'connections' : 'requests'}/${id}`, 'POST', { action }, '已处理。')} />}
+        {page === 'messages' && <MessagesPage key={`${viewerId}:${peerId}`} viewer={state.viewer} peerId={peerId}
+          onLogin={() => show({ kind: 'login' })} onProfile={() => go('prefs')} onUnread={updateUnread} />}
         {['account','register','admin','admin-students'].includes(page) && <AccountPage key={state.viewer?.id ?? 'guest'} {...{page, state, refresh, logout, go}} />}
         {page === 'prefs' && <ProfilePage key={state.viewer?.id} viewer={state.viewer} show={show} onResumeChange={async (message) => {
           await refresh();

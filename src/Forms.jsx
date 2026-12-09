@@ -213,6 +213,7 @@ export function PersonDetail({ person, skin, state, launch, show, go }) {
     {person.bio && <p className="long-text">{person.bio}</p>}
     <div className="row form-actions">
       {!!person.hasResume && <ResumeLink userId={person.id} className="btn" />}
+      <Button variant="outline" onClick={() => launch({ kind: 'message', id: person.id })}>{t('发私信')}</Button>
       {canInvite && <Button onClick={() => launch({ kind: 'invite', id: person.id })}>{t("邀请入队")}</Button>}
       {existing ? <Button variant="outline" onClick={() => { show(null); go('inbox'); }}>{t("查看交换记录")}</Button> :
         <Button variant={canInvite ? 'outline' : 'primary'} onClick={() => launch({ kind: 'connect', id: person.id })}>{t("申请交换联系方式")}</Button>}

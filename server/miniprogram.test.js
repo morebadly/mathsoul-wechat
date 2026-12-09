@@ -47,7 +47,7 @@ function miniProgram(origin) {
   function load(path) {
     if (modules.has(path)) return modules.get(path);
     const module = { exports: {} };
-    const context = { wx, module, require: (name) => load(resolve(path, '..', name + '.js')),
+    const context = { wx, module, setTimeout, clearTimeout, require: (name) => load(resolve(path, '..', name + '.js')),
       Page: (page) => { module.exports = { ...page, data: structuredClone(page.data),
         setData(values) {
           for (const [key, value] of Object.entries(values)) {
@@ -202,6 +202,42 @@ test('native teammates exchange selected contact details through the team and in
   assert.doesNotMatch(JSON.stringify(other), /00000000303|00000000404|captain_fixture|teammate_fixture/);
   const recipientState = await captain.api.request('/state');
   assert.doesNotMatch(JSON.stringify(recipientState.teams), /contactExchange|00000000404|teammate_fixture/);
+});
+
+test('native private messages send, appear in the other inbox, and clear unread when opened', async (t) => {
+  const origin = await localApi(t);
+  const sender = miniProgram(origin);
+  const receiver = miniProgram(origin);
+  for (const [client, name, studentId] of [[sender, '测试发信人', '000999006'], [receiver, '测试收信人', '000999007']]) {
+    await client.api.signIn('register', { name, studentId });
+    await client.api.request('/profile', { method: 'PUT', data: { name, major: '数学', grade: '大二', visible: true,
+      role: '建模', track: 'A题', goal: '初次体验', collaboration: '线上协作',
+      registration: { gender: '其他', enrollmentYear: '2025', phone: '00000000006' } } });
+  }
+  const { viewer: recipient } = await receiver.api.request('/state');
+  const from = sender.page('messages');
+  const to = receiver.page('messages');
+  t.after(() => { from.onUnload(); to.onUnload(); });
+  from.onLoad({ peer: recipient.id });
+  await from.onShow();
+  assert.equal(from.data.peer.name, '测试收信人');
+  from.edit(submit('你好，一起看 A 题吗？'));
+  await from.send();
+  assert.equal(from.data.draft, '');
+  assert.equal(from.data.messages[0].body, '你好，一起看 A 题吗？');
+  assert.equal(from.data.messages[0].mine, true);
+  assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 1);
+
+  to.onLoad({});
+  await to.onShow();
+  assert.equal(to.data.threads[0].unread, 1);
+  assert.equal(to.data.threads[0].name, '测试发信人');
+  to.onHide();
+  to.onLoad({ peer: to.data.threads[0].id });
+  await to.onShow();
+  assert.equal(to.data.messages[0].body, '你好，一起看 A 题吗？');
+  assert.equal(to.data.messages[0].mine, false);
+  assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 0);
 });
 
 test('Chances snapshot serves searchable data and eligible three-card packs', async (t) => {

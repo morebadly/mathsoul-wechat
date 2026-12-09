@@ -165,6 +165,21 @@ const schema = `
   CREATE UNIQUE INDEX IF NOT EXISTS connections_pending
     ON connections(min(senderId, recipientId), max(senderId, recipientId))
     WHERE status = 'pending';
+  CREATE TABLE IF NOT EXISTS private_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    senderId INTEGER NOT NULL REFERENCES users(id),
+    recipientId INTEGER NOT NULL REFERENCES users(id),
+    body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 1000),
+    clientId TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    readAt INTEGER,
+    UNIQUE(senderId, clientId),
+    CHECK(senderId != recipientId)
+  );
+  CREATE INDEX IF NOT EXISTS private_messages_sent ON private_messages(senderId, recipientId, id);
+  CREATE INDEX IF NOT EXISTS private_messages_received ON private_messages(recipientId, senderId, id);
+  CREATE INDEX IF NOT EXISTS private_messages_unread ON private_messages(recipientId) WHERE readAt IS NULL;
+  CREATE INDEX IF NOT EXISTS private_messages_send_rate ON private_messages(senderId, createdAt);
   CREATE TABLE IF NOT EXISTS sessions (
     tokenHash TEXT PRIMARY KEY, userId INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL,
     adminKey TEXT
@@ -241,6 +256,23 @@ export function openStore(path, advisorPath) {
     }
   };
   const membership = (userId) => get('SELECT * FROM memberships WHERE userId = ?', userId);
+  const unreadMessages = (userId) => get('SELECT count(*) AS count FROM private_messages WHERE recipientId = ? AND readAt IS NULL', userId).count;
+  const conversationPair = '(senderId = ? AND recipientId = ?) OR (senderId = ? AND recipientId = ?)';
+  function messagePeer(userId, peerId) {
+    if (userId === peerId) throw new InputError('不能给自己发私信。');
+    if (!profile(userId)) throw new InputError('请先填写报名资料再使用私信。', 403);
+    const peer = profile(peerId);
+    if (peer) {
+      const peerMembership = membership(peerId);
+      if ((peerMembership && membership(userId)?.teamId === peerMembership.teamId) ||
+          (!peerMembership && peer.visible) ||
+          get(`SELECT 1 FROM private_messages WHERE ${conversationPair} LIMIT 1`, userId, peerId, peerId, userId) ||
+          get(`SELECT 1 FROM connections WHERE status = 'accepted' AND (${conversationPair}) LIMIT 1`, userId, peerId, peerId, userId)) {
+        return { id: peerId, name: peer.name };
+      }
+    }
+    throw new InputError('无法开启与这位同学的私信。', 404);
+  }
   const team = (teamId) => get('SELECT * FROM teams WHERE id = ? AND active = 1', teamId);
   const requireProfile = (userId, missingStudentIdMessage = '请先在组队偏好中填写学号。') => {
     const missing = missingRegistrationField({ profile: profile(userId), hasStudentId: hasStudentId(userId),
@@ -393,6 +425,56 @@ export function openStore(path, advisorPath) {
 
   return {
     db, get, all, run, transaction, getState,
+    unreadMessages,
+    listConversations(userId) {
+      const threads = all(`WITH exchanges AS (
+        SELECT recipientId AS peerId, id, 0 AS unread FROM private_messages WHERE senderId = ?
+        UNION ALL
+        SELECT senderId AS peerId, id, readAt IS NULL FROM private_messages WHERE recipientId = ?
+      ), summaries AS (
+        SELECT peerId, max(id) AS latest, sum(unread) AS unread FROM exchanges GROUP BY peerId
+      )
+      SELECT p.userId AS id, p.name, m.createdAt, m.senderId, substr(m.body, 1, 120) AS preview, s.unread
+        FROM summaries s JOIN private_messages m ON m.id = s.latest
+        JOIN profiles p ON p.userId = s.peerId ORDER BY s.latest DESC`, userId, userId);
+      return { threads };
+    },
+    readConversation(userId, peerId, { before, after }) {
+      const peer = messagePeer(userId, peerId);
+      const condition = before ? 'AND id < ?' : after ? 'AND id > ?' : '';
+      const order = after ? 'ASC' : 'DESC';
+      const batchSize = 40;
+      const messages = all(`SELECT id, senderId, body, createdAt FROM private_messages
+        WHERE (${conversationPair}) ${condition} ORDER BY id ${order} LIMIT ${batchSize + 1}`,
+      userId, peerId, peerId, userId, ...(condition ? [before ?? after] : []));
+      const hasMore = messages.length > batchSize;
+      if (hasMore) messages.pop();
+      return { peer, messages: after ? messages : messages.reverse(), hasMore };
+    },
+    sendMessage(userId, peerId, input) {
+      const body = field(input.body, '私信内容', 1000);
+      if (body.includes('\0')) throw new InputError('私信内容含有无效字符。');
+      const clientId = field(input.clientId, '消息标识', 64);
+      return transaction(() => {
+        const existing = get('SELECT id, recipientId, body FROM private_messages WHERE senderId = ? AND clientId = ?', userId, clientId);
+        if (existing) {
+          if (existing.recipientId !== peerId || existing.body !== body) throw new InputError('消息标识已使用。', 409);
+          return { id: existing.id };
+        }
+        messagePeer(userId, peerId);
+        const now = Date.now();
+        const { count } = get('SELECT count(*) AS count FROM private_messages WHERE senderId = ? AND createdAt > ?', userId, now - 60_000);
+        if (count >= 30) throw new InputError('私信发送太频繁，请稍后再试。', 429);
+        const { lastInsertRowid } = run(`INSERT INTO private_messages (senderId, recipientId, body, clientId, createdAt)
+          VALUES (?, ?, ?, ?, ?)`, userId, peerId, body, clientId, now);
+        return { id: Number(lastInsertRowid) };
+      });
+    },
+    markConversationRead(userId, peerId, through) {
+      run(`UPDATE private_messages SET readAt = ? WHERE recipientId = ? AND senderId = ?
+        AND id <= ? AND readAt IS NULL`, Date.now(), userId, peerId, through);
+      return { unreadMessages: unreadMessages(userId) };
+    },
     registerStudent(body) {
       const { name, studentId } = studentCredentials(body);
       return transaction(() => {

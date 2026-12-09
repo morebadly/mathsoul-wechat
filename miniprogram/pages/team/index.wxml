@@ -9,6 +9,9 @@
       <view class="body">{{team.description}}</view>
       <view class="stack" wx:for="{{team.members}}" wx:key="userId">
         <text>{{item.name}} · {{item.role}} {{item.userId === team.captainId ? '（队长）' : ''}}</text>
+        <view class="flex" wx:if="{{item.userId !== viewer.id}}">
+          <button class="btn secondary" data-id="{{item.userId}}" bindtap="message">发私信</button>
+        </view>
         <block wx:if="{{item.contactExchange}}">
           <view class="body" wx:if="{{item.contactExchange.phone}}">手机号 {{item.contactExchange.phone}}
             <text data-value="{{item.contactExchange.phone}}" bindtap="copyContact">复制</text>

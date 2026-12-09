@@ -75,6 +75,7 @@ Page({
     } catch (error) { report(error); }
   },
   resume({ currentTarget }) { openResume(currentTarget.dataset.id).catch(report); },
+  message({ currentTarget }) { wx.navigateTo({ url: '/pages/messages/index?peer=' + currentTarget.dataset.id }); },
   profile() { wx.switchTab({ url: '/pages/profile/index' }); },
   advisors() { wx.navigateTo({ url: '/pages/advisors/index' }); },
 });

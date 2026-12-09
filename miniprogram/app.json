@@ -6,7 +6,8 @@
     "pages/profile/index",
     "pages/team/index",
     "pages/inbox/index",
-    "pages/advisors/index"
+    "pages/advisors/index",
+    "pages/messages/index"
   ],
   "window": {
     "navigationBarTitleText": "MathSoul",

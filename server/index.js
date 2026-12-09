@@ -68,7 +68,7 @@ export function createApp({
       state.viewer.isAdmin = viewer.isAdmin;
       state.viewer.username = viewer.username;
     }
-    res.json({ ...state, adminLogin: auth.adminEnabled });
+    res.json({ ...state, unreadMessages: viewer ? store.unreadMessages(viewer.id) : 0, adminLogin: auth.adminEnabled });
   });
   api.get('/app-options', (_req, res) => res.json({
     school: defaultSchool, roles, tracks: trackLabels, goals: goalLabels,
@@ -147,6 +147,17 @@ export function createApp({
   }
 
   api.get('/advisors', signedIn(() => ({ advisors: store.listAdvisors() })));
+  api.get('/messages', signedIn((userId) => store.listConversations(userId)));
+  api.get('/messages/unread', signedIn((userId) => ({ unreadMessages: store.unreadMessages(userId) })));
+  api.get('/messages/:peerId', signedIn((userId, req) => {
+    const before = req.query.before == null ? undefined : id(req.query.before);
+    const after = req.query.after == null ? undefined : id(req.query.after);
+    if (before && after) throw new InputError('请选择一个私信分页方向。');
+    return store.readConversation(userId, id(req.params.peerId), { before, after });
+  }));
+  api.post('/messages/:peerId', signedIn((userId, req) => store.sendMessage(userId, id(req.params.peerId), body(req))));
+  api.post('/messages/:peerId/read', signedIn((userId, req) =>
+    store.markConversationRead(userId, id(req.params.peerId), id(body(req).through))));
   api.put('/profile', signedIn((userId, req) => store.saveProfile(userId, body(req))));
   api.put('/profile/resume', (req, res, next) => {
     res.locals.resumeOwner = requireViewer(req).id;

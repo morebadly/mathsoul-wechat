@@ -1,0 +1,39 @@
+<view class="screen">
+  <view class="heading">{{peer.name || '私信'}}</view>
+  <view class="muted" wx:if="{{!loaded}}">正在加载私信…</view>
+  <view class="error" wx:if="{{error}}">
+    <text>{{error}}</text>
+    <view class="flex">
+      <button class="btn secondary" bindtap="load">重试</button>
+      <button class="btn secondary" bindtap="profile">返回我的</button>
+    </view>
+  </view>
+  <block wx:if="{{peerId}}">
+    <view class="card" wx:if="{{peer}}">
+      <scroll-view class="message-history" scroll-y scroll-into-view="{{scrollTo}}">
+        <button wx:if="{{hasEarlier}}" class="btn secondary" bindtap="earlier" disabled="{{loadingHistory}}">加载更早的消息</button>
+        <view wx:if="{{!messages.length}}" class="empty">还没有消息，发条私信打个招呼吧。</view>
+        <view class="message-row {{item.mine ? 'message-row-mine' : ''}}" wx:for="{{messages}}" wx:key="id" id="message-{{item.id}}">
+          <text class="message-bubble">{{item.body}}</text>
+          <text class="muted message-time">{{item.time}}</text>
+        </view>
+      </scroll-view>
+      <view class="error" wx:if="{{actionError}}">{{actionError}}</view>
+      <view class="message-compose">
+        <textarea class="input message-input" value="{{draft}}" bindinput="edit" maxlength="1000" placeholder="输入一条私信" />
+        <button class="btn" bindtap="send" loading="{{sending}}" disabled="{{sending || !draft}}">发送</button>
+      </view>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="empty" wx:if="{{loaded && !threads.length && !error}}">暂无私信</view>
+    <view class="card" wx:for="{{threads}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+      <view class="row">
+        <text class="title">{{item.name}}</text>
+        <text class="pill" wx:if="{{item.unread}}">{{item.unread}} 条未读</text>
+      </view>
+      <view class="muted">{{item.time}}</view>
+      <view class="body message-preview">{{item.preview}}</view>
+    </view>
+  </block>
+</view>

@@ -144,7 +144,7 @@ input:focus,textarea:focus,select:focus {outline-color:var(--violet);border-colo
 @media(max-width:580px) {
   .top,#root:has(> .studio-main) > .top {height:auto;display:grid;grid-template-columns:1fr;}
   .brand {width:100%;padding:4px 12px;height:36px;border-right:0;border-bottom:var(--line-ink);}
-  #nav,#nav:not(.authed) {width:100%;display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr)) 32px minmax(0,1.2fr) auto;margin:0;gap:0;}
+  #nav,#nav:not(.authed) {width:100%;display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr)) 32px 32px minmax(0,1.2fr) auto;margin:0;gap:0;}
   #nav .nav-language {min-height:44px;padding-inline:7px;font-size:12px;}
   #nav a[data-nav="account"] svg {display:none;}
   #nav a[data-nav="inbox"] {margin-left:0;padding-inline:0;}
