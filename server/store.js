@@ -444,9 +444,10 @@ export function openStore(path, advisorPath) {
       const condition = before ? 'AND id < ?' : after ? 'AND id > ?' : '';
       const order = after ? 'ASC' : 'DESC';
       const batchSize = 40;
-      const messages = all(`SELECT id, senderId, body, createdAt FROM private_messages
+      const messages = all(`SELECT id, senderId, body, createdAt, CASE WHEN senderId = ? THEN clientId END AS clientId
+        FROM private_messages
         WHERE (${conversationPair}) ${condition} ORDER BY id ${order} LIMIT ${batchSize + 1}`,
-      userId, peerId, peerId, userId, ...(condition ? [before ?? after] : []));
+      userId, userId, peerId, peerId, userId, ...(condition ? [before ?? after] : []));
       const hasMore = messages.length > batchSize;
       if (hasMore) messages.pop();
       return { peer, messages: after ? messages : messages.reverse(), hasMore };
@@ -456,10 +457,10 @@ export function openStore(path, advisorPath) {
       if (body.includes('\0')) throw new InputError('私信内容含有无效字符。');
       const clientId = field(input.clientId, '消息标识', 64);
       return transaction(() => {
-        const existing = get('SELECT id, recipientId, body FROM private_messages WHERE senderId = ? AND clientId = ?', userId, clientId);
+        const existing = get('SELECT id, recipientId, body, createdAt FROM private_messages WHERE senderId = ? AND clientId = ?', userId, clientId);
         if (existing) {
           if (existing.recipientId !== peerId || existing.body !== body) throw new InputError('消息标识已使用。', 409);
-          return { id: existing.id };
+          return { id: existing.id, createdAt: existing.createdAt };
         }
         messagePeer(userId, peerId);
         const now = Date.now();
@@ -467,7 +468,7 @@ export function openStore(path, advisorPath) {
         if (count >= 30) throw new InputError('私信发送太频繁，请稍后再试。', 429);
         const { lastInsertRowid } = run(`INSERT INTO private_messages (senderId, recipientId, body, clientId, createdAt)
           VALUES (?, ?, ?, ?, ?)`, userId, peerId, body, clientId, now);
-        return { id: Number(lastInsertRowid) };
+        return { id: Number(lastInsertRowid), createdAt: now };
       });
     },
     markConversationRead(userId, peerId, through) {

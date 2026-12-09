@@ -12,10 +12,14 @@
     <view class="card" wx:if="{{peer}}">
       <scroll-view class="message-history" scroll-y scroll-into-view="{{scrollTo}}">
         <button wx:if="{{hasEarlier}}" class="btn secondary" bindtap="earlier" disabled="{{loadingHistory}}">加载更早的消息</button>
-        <view wx:if="{{!messages.length}}" class="empty">还没有消息，发条私信打个招呼吧。</view>
+        <view wx:if="{{!messages.length && !pendingMessage}}" class="empty">还没有消息，发条私信打个招呼吧。</view>
         <view class="message-row {{item.mine ? 'message-row-mine' : ''}}" wx:for="{{messages}}" wx:key="id" id="message-{{item.id}}">
           <text class="message-bubble">{{item.body}}</text>
           <text class="muted message-time">{{item.time}}</text>
+        </view>
+        <view wx:if="{{pendingMessage}}" class="message-row message-row-mine" id="pending-message">
+          <text class="message-bubble">{{pendingMessage.body}}</text>
+          <text class="muted message-time">发送中…</text>
         </view>
       </scroll-view>
       <view class="error" wx:if="{{actionError}}">{{actionError}}</view>

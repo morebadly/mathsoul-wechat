@@ -255,12 +255,16 @@ test('private messages are isolated to participants and safely support retries a
     const results = await Promise.all([member(toCaptain, 'POST', input), member(toCaptain, 'POST', input)]);
     assert.equal(results[0].status, 200);
     assert.equal(results[1].data.id, results[0].data.id);
+    assert.equal(results[1].data.createdAt, results[0].data.createdAt);
     assert.equal((await member(toCaptain, 'POST', { ...input, body: '不同的内容' })).status, 409);
 
     const thread = await captain(toMember);
     const { id } = thread.data.messages.at(-1);
     assert.equal(thread.data.messages.length, 2);
     assert.equal(thread.data.messages.at(-1).body, input.body.trim());
+    assert.equal(thread.data.messages.at(-1).createdAt, results[0].data.createdAt);
+    assert.equal(thread.data.messages.at(-1).clientId, null);
+    assert.equal((await member(toCaptain)).data.messages.at(-1).clientId, input.clientId);
     assert.equal((await captain('/state')).data.unreadMessages, 1);
     assert.equal((await captain('/messages')).data.threads[0].unread, 1);
     assert.equal((await admin(toCaptain)).status, 403);

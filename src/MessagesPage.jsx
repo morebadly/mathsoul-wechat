@@ -5,11 +5,18 @@ import { useLanguage } from './i18n.jsx';
 import { Button, Empty } from './ui.jsx';
 import './messages.css';
 
+function mergeMessages(current, incoming) {
+  const byId = new Map(current.map((message) => [message.id, message]));
+  for (const message of incoming) byId.set(message.id, message);
+  return [...byId.values()].sort((first, second) => first.id - second.id);
+}
+
 export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
   const { t, feedback, language } = useLanguage();
   const [threads, setThreads] = useState(null);
   const [peer, setPeer] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [pendingMessage, setPendingMessage] = useState(null);
   const [hasEarlier, setHasEarlier] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [draft, setDraft] = useState('');
@@ -23,6 +30,15 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
   const hasProfile = Boolean(viewer?.profile);
   const path = peerId ? '/messages/' + peerId : '/messages';
   const date = new Intl.DateTimeFormat(language === 'en' ? 'en' : 'zh-CN', { dateStyle: 'short', timeStyle: 'short' });
+  const timeline = pendingMessage ? messages.concat(pendingMessage) : messages;
+
+  function confirmDelivery(attempt) {
+    if (retry.current !== attempt) return;
+    retry.current = null;
+    setPendingMessage(null);
+    setDraft((current) => current === attempt.draft ? '' : current);
+    setActionError('');
+  }
 
   useEffect(() => {
     if (!hasProfile) return undefined;
@@ -51,7 +67,9 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
               scroll.current = { bottom: true };
             }
             latest = data.messages.at(-1).id;
-            setMessages((current) => current.concat(data.messages));
+            setMessages((current) => mergeMessages(current, data.messages));
+            const attempt = retry.current;
+            if (attempt && data.messages.some((message) => message.clientId === attempt.clientId)) confirmDelivery(attempt);
           }
           if (marked < latest && !document.hidden) {
             const { unreadMessages } = await api(path + '/read', 'POST', { through: latest });
@@ -84,7 +102,7 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
     const { bottom, height, top } = scroll.current;
     area.scrollTop = bottom ? area.scrollHeight : top + area.scrollHeight - height;
     scroll.current = null;
-  }, [messages]);
+  }, [messages, pendingMessage]);
 
   async function loadEarlier() {
     if (loadingHistory || !messages.length) return;
@@ -93,7 +111,7 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
     try {
       const data = await api(path + '?before=' + messages[0].id);
       if (history.current) scroll.current = { height: history.current.scrollHeight, top: history.current.scrollTop };
-      setMessages((current) => data.messages.concat(current));
+      setMessages((current) => mergeMessages(current, data.messages));
       setHasEarlier(data.hasMore);
     } catch (failure) { setActionError(failure.message); }
     finally { setLoadingHistory(false); }
@@ -105,16 +123,22 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
     if (!peer || sending || !body) return;
     const clientId = retry.current?.body === body ? retry.current.clientId :
       Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-    retry.current = { body, clientId };
+    const attempt = { body, clientId, draft };
+    retry.current = attempt;
+    scroll.current = { bottom: true };
+    setPendingMessage({ body, clientId, senderId: viewer.id, pending: true });
     setSending(true);
     setActionError('');
     try {
-      await api(path, 'POST', { body, clientId });
-      retry.current = null;
-      setDraft((current) => current === draft ? '' : current);
-      if (history.current) history.current.scrollTop = history.current.scrollHeight;
-      reload.current?.();
-    } catch (failure) { setActionError(failure.message); }
+      const { id, createdAt } = await api(path, 'POST', { body, clientId });
+      setMessages((current) => mergeMessages(current, [{ id, createdAt: createdAt ?? Date.now(), senderId: viewer.id, body, clientId }]));
+      confirmDelivery(attempt);
+    } catch (failure) {
+      if (retry.current === attempt) {
+        setPendingMessage(null);
+        setActionError(failure.message);
+      }
+    }
     finally { setSending(false); }
   }
 
@@ -139,10 +163,12 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
           <div className="messages-history" ref={history} role="log" aria-label={t('聊天记录')} tabIndex={0}>
             {hasEarlier && <Button variant="outline" className="sm messages-older" onClick={loadEarlier}
               disabled={loadingHistory}>{t('加载更早的消息')}</Button>}
-            {!messages.length && <p className="muted messages-empty">{t('还没有消息，发条私信打个招呼吧。')}</p>}
-            {messages.map((message) => <article key={message.id}
+            {!timeline.length && <p className="muted messages-empty">{t('还没有消息，发条私信打个招呼吧。')}</p>}
+            {timeline.map((message) => <article key={message.clientId ?? message.id}
               className={`message-row ${message.senderId === viewer.id ? 'message-row--mine' : ''}`}>
-              <p>{message.body}</p><time dateTime={new Date(message.createdAt).toISOString()}>{date.format(message.createdAt)}</time>
+              <p>{message.body}</p>
+              {message.pending ? <small className="muted" role="status">{t('发送中…')}</small> :
+                <time dateTime={new Date(message.createdAt).toISOString()}>{date.format(message.createdAt)}</time>}
             </article>)}
           </div>
           {actionError && <p className="form-error" role="alert">{feedback(actionError)}</p>}

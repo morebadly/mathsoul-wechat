@@ -20,7 +20,7 @@ async function localApi(t) {
   return 'http://127.0.0.1:' + http.address().port;
 }
 
-function miniProgram(origin) {
+function miniProgram(origin, beforeResponse) {
   const storage = new Map();
   const modules = new Map();
   const actionSheets = [];
@@ -40,7 +40,9 @@ function miniProgram(origin) {
           method, headers: { ...header, referer: 'https://servicewechat.com/test/devtools/page-frame.html' },
           body: data && JSON.stringify(data),
         });
-        success({ statusCode: response.status, data: await response.json() });
+        const result = await response.json();
+        if (beforeResponse) await beforeResponse({ url, method });
+        success({ statusCode: response.status, data: result });
       } catch (error) { fail(error); }
     },
   };
@@ -206,7 +208,15 @@ test('native teammates exchange selected contact details through the team and in
 
 test('native private messages send, appear in the other inbox, and clear unread when opened', async (t) => {
   const origin = await localApi(t);
-  const sender = miniProgram(origin);
+  const posted = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  t.after(() => release.resolve());
+  const sender = miniProgram(origin, async ({ url, method }) => {
+    if (method === 'POST' && /^\/api\/messages\/\d+$/.test(new URL(url).pathname)) {
+      posted.resolve();
+      await release.promise;
+    }
+  });
   const receiver = miniProgram(origin);
   for (const [client, name, studentId] of [[sender, '测试发信人', '000999006'], [receiver, '测试收信人', '000999007']]) {
     await client.api.signIn('register', { name, studentId });
@@ -223,7 +233,15 @@ test('native private messages send, appear in the other inbox, and clear unread 
   assert.equal(from.data.peer.name, '测试收信人');
   const message = '你好！\n一起看 A 题吗？';
   from.edit(submit('你好！'));
-  await from.send(submit(message));
+  const sending = from.send(submit(message));
+  assert.equal(from.data.pendingMessage.body, message);
+  await posted.promise;
+  await from.load();
+  assert.equal(from.data.pendingMessage, null);
+  assert.equal(from.data.messages.length, 1);
+  release.resolve();
+  await sending;
+  assert.equal(from.data.messages.length, 1);
   assert.equal(from.data.draft, '');
   assert.equal(from.data.messages[0].body, message);
   assert.equal(from.data.messages[0].mine, true);
