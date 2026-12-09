@@ -222,8 +222,8 @@ test('native private messages send, appear in the other inbox, and clear unread 
   await from.onShow();
   assert.equal(from.data.peer.name, '测试收信人');
   const message = '你好！\n一起看 A 题吗？';
-  from.edit(submit(message));
-  await from.send();
+  from.edit(submit('你好！'));
+  await from.send(submit(message));
   assert.equal(from.data.draft, '');
   assert.equal(from.data.messages[0].body, message);
   assert.equal(from.data.messages[0].mine, true);

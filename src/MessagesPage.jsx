@@ -118,6 +118,12 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
     finally { setSending(false); }
   }
 
+  function composeKeyDown(event) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.form?.requestSubmit();
+  }
+
   return <section className="messages-page">
     <header className="page-mast"><div>
       {peerId && <a className="messages-back" href="#/messages"><ArrowLeft size={16} />{t('返回私信列表')}</a>}
@@ -141,8 +147,9 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
           </div>
           {actionError && <p className="form-error" role="alert">{feedback(actionError)}</p>}
           <form className="messages-compose" onSubmit={send}>
-            <textarea rows={3} value={draft} maxLength={1000} aria-label={t('私信内容')} enterKeyHint="enter"
-              placeholder={t('输入私信，回车换行')} onChange={(event) => setDraft(event.target.value)} />
+            <textarea rows={3} value={draft} maxLength={1000} aria-label={t('私信内容')} enterKeyHint="send"
+              placeholder={t('Enter 发送，Shift+Enter 换行')} onKeyDown={composeKeyDown}
+              onChange={(event) => setDraft(event.target.value)} />
             <Button type="submit" disabled={sending || !draft.trim()}><Send size={16} />{t('发送私信')}</Button>
           </form>
         </div> : !error && <p className="loading" role="status">{t('正在加载私信…')}</p> :

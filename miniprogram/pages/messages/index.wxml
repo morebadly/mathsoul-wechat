@@ -21,7 +21,7 @@
       <view class="error" wx:if="{{actionError}}">{{actionError}}</view>
       <view class="message-compose">
         <textarea class="input message-input" value="{{draft}}" bindinput="edit" maxlength="1000"
-          confirm-type="return" show-confirm-bar="{{false}}" placeholder="输入私信，回车换行" />
+          confirm-type="send" bindconfirm="send" show-confirm-bar="{{false}}" placeholder="输入私信" />
         <button class="btn" bindtap="send" loading="{{sending}}" disabled="{{sending || !draft}}">发送</button>
       </view>
     </view>

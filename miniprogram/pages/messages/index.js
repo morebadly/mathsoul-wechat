@@ -76,9 +76,10 @@ Page({
     } catch (error) { this.setData({ actionError: error.message }); }
     finally { this.setData({ loadingHistory: false }); }
   },
-  async send() {
+  async send(event) {
     const { draft, sending, peer } = this.data;
-    const body = draft.trim();
+    const confirmed = event?.detail?.value;
+    const body = (typeof confirmed === 'string' ? confirmed : draft).trim();
     if (sending || !body || !peer) return;
     const clientId = this.retry?.body === body ? this.retry.clientId :
       Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
