@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ArrowUpRight, Megaphone, MessageCircle } from 'lucide-react';
 import { PackPage } from './pack/PackPage.jsx';
 import { availableExchangeModes, missingRegistrationField, siteName } from '../shared/options.js';
@@ -30,6 +30,13 @@ const sharedCode = () => /^#\/join\/([a-z\d]+)$/i.exec(window.location.hash)?.[1
 const messagePeer = () => Number(/^#\/messages\/([1-9]\d*)$/.exec(window.location.hash)?.[1]) || null;
 const currentPage = () => Object.keys(routes).find(key => routes[key] === window.location.hash)
   ?? oldRoutes[window.location.hash] ?? (messagePeer() ? 'messages' : sharedCode() ? 'team' : 'pack');
+
+function readRoute() {
+  const peerId = messagePeer();
+  const saved = window.history.state?.mathSoulChatOrigin;
+  return { page: currentPage(), hash: window.location.hash, peerId,
+    origin: peerId && saved?.peerId === peerId ? saved : null };
+}
 
 function Header({ page, state }) {
   const { t, language, toggleLanguage } = useLanguage();
@@ -65,15 +72,17 @@ export function App() {
   const { t, feedback } = useLanguage();
   const [state, setState] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [page, setPage] = useState(currentPage);
-  const [peerId, setPeerId] = useState(messagePeer);
+  const [route, setRoute] = useState(readRoute);
+  const { page, peerId } = route;
   const [modal, show] = useState(null);
   const [afterProfile, setAfterProfile] = useState(null);
   const [notice, setNotice] = useState(null);
   const refreshNumber = useRef(0);
   const noticeTimer = useRef(null);
   const handledCode = useRef(null);
+  const sourceMain = useRef(null);
   const viewerId = state?.viewer?.id;
+  const chatOrigin = viewerId && route.origin?.viewerId === viewerId ? route.origin : null;
   const updateUnread = useCallback((count) => {
     setState((current) => current?.viewer && current.viewer.id === viewerId && current.unreadMessages !== count
       ? { ...current, unreadMessages: count } : current);
@@ -124,17 +133,44 @@ export function App() {
   }, [state]);
 
   useEffect(() => {
-    function route() {
-      setPage(currentPage());
-      setPeerId(messagePeer());
-      window.scrollTo(0, 0);
+    function handleHash() {
+      const next = readRoute();
+      setRoute((previous) => next.hash === previous.hash ? previous : {
+        ...next, returning: previous.origin?.hash === next.hash ? previous.origin : null,
+      });
     }
-    window.addEventListener('hashchange', route);
-    return () => window.removeEventListener('hashchange', route);
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
   }, []);
+
+  useLayoutEffect(() => {
+    const origin = route.returning;
+    if (origin && origin.viewerId === viewerId) {
+      const opener = sourceMain.current?.querySelector(`[data-message-peer="${origin.peerId}"]`);
+      const top = opener && origin.openerTop != null ? window.scrollY + opener.getBoundingClientRect().top - origin.openerTop : origin.scrollY;
+      window.scrollTo({ top, behavior: 'instant' });
+      opener?.focus({ preventScroll: true });
+      if (origin.card) show(origin.card);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (route.peerId) document.getElementById('main-content')?.focus({ preventScroll: true });
+    }
+  }, [route, viewerId]);
 
   function go(id) {
     window.location.hash = routes[id];
+  }
+
+  function openConversation(id, accountId) {
+    const target = routes.messages + '/' + id;
+    if (window.location.hash === target) return;
+    const opener = sourceMain.current?.querySelector(`[data-message-peer="${id}"]`);
+    const origin = { page, hash: window.location.hash, peerId: id, viewerId: accountId,
+      scrollY: window.scrollY, openerTop: opener?.getBoundingClientRect().top ?? null,
+      card: modal?.kind === 'person' && modal.id === id ? modal : null };
+    window.history.pushState({ mathSoulChatOrigin: origin }, '', target);
+    show(null);
+    setRoute(readRoute());
   }
 
   function notify(message) {
@@ -146,8 +182,7 @@ export function App() {
   function launch(intent, snapshot = state) {
     if (!snapshot.viewer) return show({ kind: 'login', resume: intent });
     if (intent.kind === 'message' && snapshot.viewer.profile) {
-      show(null);
-      window.location.hash = routes.messages + '/' + intent.id;
+      openConversation(intent.id, snapshot.viewer.id);
       return;
     }
     if (requiresTeamless.includes(intent.kind) && snapshot.myTeam) {
@@ -282,23 +317,31 @@ export function App() {
 
   const dialog = dialogContent();
   const isPackPage = page === 'pack';
+  const sourcePage = chatOrigin?.page ?? page;
+  const sourcePeer = chatOrigin ? null : peerId;
+  const renderMessages = (id, visible = true, back = null) => <MessagesPage key={`${viewerId}:${id}`}
+    viewer={state.viewer} peerId={id} visible={visible} back={back} onOpen={(target) => openConversation(target, viewerId)}
+    onLogin={() => show({ kind: 'login' })} onProfile={() => go('prefs')} onUnread={updateUnread} />;
   return <>
     <a className="skip-link" href="#main-content" onClick={(event) => {
       event.preventDefault();
       document.getElementById('main-content')?.focus();
     }}>{t("跳转到正文")}</a>
     <Header page={page} state={state} />
-    <main id="main-content" tabIndex={-1} className={isPackPage ? 'studio-main' : undefined}>
+    <main id={chatOrigin ? undefined : 'main-content'} ref={sourceMain} hidden={!!chatOrigin}
+      tabIndex={-1} className={isPackPage ? 'studio-main' : undefined}>
       {state ? <>
-        {isPackPage && <PackPage key={state.viewer?.id ?? 'guest'} {...{state, refresh, show, go}} />}
-        {['directory','recruiting','advisors','opportunities'].includes(page) && <Market key={page + (state.viewer?.id ?? 'guest')} {...{ page, state, launch, show, go }}
+        {sourcePage === 'pack' && <PackPage key={state.viewer?.id ?? 'guest'} {...{state, refresh, show, go}} />}
+        {['directory','recruiting','advisors','opportunities'].includes(sourcePage) && <Market key={sourcePage + (state.viewer?.id ?? 'guest')}
+          page={sourcePage} {...{ state, launch, show, go }}
           onSelectAdvisor={(id) => update(`/teams/${state.myTeam.id}/advisor`, 'PUT', { id }, '已更新队伍的指导老师。')} />}
-        {['profile','team','inbox'].includes(page) && <PersonalPage key={state.viewer?.id ?? 'guest'} {...{page, state, show, launch, go, notify}}
+        {['profile','team','inbox'].includes(sourcePage) && <PersonalPage key={state.viewer?.id ?? 'guest'}
+          page={sourcePage} {...{state, show, launch, go, notify}}
           onResolve={(id, action, connection) => update(`/${connection ? 'connections' : 'requests'}/${id}`, 'POST', { action }, '已处理。')} />}
-        {page === 'messages' && <MessagesPage key={`${viewerId}:${peerId}`} viewer={state.viewer} peerId={peerId}
-          onLogin={() => show({ kind: 'login' })} onProfile={() => go('prefs')} onUnread={updateUnread} />}
-        {['account','register','admin','admin-students'].includes(page) && <AccountPage key={state.viewer?.id ?? 'guest'} {...{page, state, refresh, logout, go}} />}
-        {page === 'prefs' && <ProfilePage key={state.viewer?.id} viewer={state.viewer} show={show} onResumeChange={async (message) => {
+        {sourcePage === 'messages' && renderMessages(sourcePeer, !chatOrigin)}
+        {['account','register','admin','admin-students'].includes(sourcePage) && <AccountPage key={state.viewer?.id ?? 'guest'}
+          page={sourcePage} {...{state, refresh, logout, go}} />}
+        {sourcePage === 'prefs' && <ProfilePage key={state.viewer?.id} viewer={state.viewer} show={show} onResumeChange={async (message) => {
           await refresh();
           notify(message);
         }} onSave={async (body) => {
@@ -312,6 +355,9 @@ export function App() {
         refresh().catch((error) => setLoadError(error.message))}>{t("重试")}</Button>} /> :
         <p className="loading" role="status">{t("正在加载组队站…")}</p>}
     </main>
+    {chatOrigin && <main id="main-content" tabIndex={-1}>
+      {renderMessages(peerId, true, { href: chatOrigin.hash || '#/', action: () => window.history.back() })}
+    </main>}
     {!isPackPage && <footer className="foot"><span>{siteName}</span></footer>}
     {notice && <div className="toast" role="status"><Check size={19} aria-hidden="true" />{feedback(notice)}</div>}
     {dialog && <Dialog key={`${modal.kind}-${modal.id ?? ''}`} title={dialog[0]} onClose={() => show(null)}>{dialog[1]}</Dialog>}

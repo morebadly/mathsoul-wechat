@@ -125,7 +125,7 @@ export function MyTeam({ state, inboxOnly, show, launch, go, onResolve, notify }
                 ? (id) => show({ kind: 'remove-member', teamId: myTeam.id, id }) : undefined}
                 onEditRole={captain ? (id) => show({ kind: 'edit-member-role', teamId: myTeam.id, id }) : undefined}
                 renderContact={({ userId, contactExchange }) => userId !== viewer.id && <>
-                  <div className="row match-actions"><Button variant="outline" className="sm"
+                  <div className="row match-actions"><Button variant="outline" className="sm" data-message-peer={userId}
                     onClick={() => launch({ kind: 'message', id: userId })}>{t('发私信')}</Button></div>
                   {contactExchange && <TeammateContact contact={contactExchange} onInbox={() => go('inbox')}
                     onExchange={() => launch({ kind: 'connect', id: userId })} />}

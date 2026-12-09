@@ -11,7 +11,13 @@ function mergeMessages(current, incoming) {
   return [...byId.values()].sort((first, second) => first.id - second.id);
 }
 
-export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
+function followLink(event, action) {
+  if (!action || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  action();
+}
+
+export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, onProfile, onUnread }) {
   const { t, feedback, language } = useLanguage();
   const [threads, setThreads] = useState(null);
   const [peer, setPeer] = useState(null);
@@ -41,7 +47,7 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
   }
 
   useEffect(() => {
-    if (!hasProfile) return undefined;
+    if (!hasProfile || !visible) return undefined;
     let active = true;
     let loading = false;
     let timer;
@@ -94,7 +100,7 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', load);
     };
-  }, [hasProfile, onUnread, path, peerId]);
+  }, [hasProfile, onUnread, path, peerId, visible]);
 
   useLayoutEffect(() => {
     const area = history.current;
@@ -150,7 +156,10 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
 
   return <section className="messages-page">
     <header className="page-mast"><div>
-      {peerId && <a className="messages-back" href="#/messages"><ArrowLeft size={16} />{t('返回私信列表')}</a>}
+      {peerId && <a className="messages-back" href={back?.href ?? '#/messages'}
+        onClick={(event) => followLink(event, back?.action)}>
+        <ArrowLeft size={16} />{t(back ? '返回上一步' : '返回私信列表')}
+      </a>}
       <h1>{peer?.name ?? t('私信')}</h1>
     </div></header>
     {!viewer ? <Empty title={t('登录后查看私信')} action={<Button onClick={onLogin}>{t('登录')}</Button>} /> :
@@ -181,7 +190,8 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
         </div> : !error && <p className="loading" role="status">{t('正在加载私信…')}</p> :
           threads?.length ? <ul className="list card messages-list">
             {threads.map((thread) => <li key={thread.id}>
-              <a href={`#/messages/${thread.id}`}>
+              <a href={`#/messages/${thread.id}`} data-message-peer={thread.id}
+                onClick={(event) => followLink(event, () => onOpen(thread.id))}>
                 <div className="row"><strong>{thread.name}</strong>
                   {thread.unread > 0 && <span className="pill">{t('{count} 条未读', { count: thread.unread })}</span>}
                 </div>
