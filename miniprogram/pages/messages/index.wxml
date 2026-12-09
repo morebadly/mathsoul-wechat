@@ -1,4 +1,5 @@
-<view class="screen">
+<view class="screen {{peerId ? 'chat-screen' : ''}}"
+  style="{{peerId && keyboardHeight ? 'height: calc(100vh - ' + keyboardHeight + 'px)' : ''}}">
   <view class="heading">{{peer.name || '私信'}}</view>
   <view class="muted" wx:if="{{!loaded}}">正在加载私信…</view>
   <view class="error" wx:if="{{error}}">
@@ -9,24 +10,30 @@
     </view>
   </view>
   <block wx:if="{{peerId}}">
-    <view class="card" wx:if="{{peer}}">
+    <view class="message-thread" wx:if="{{peer}}">
       <scroll-view class="message-history" scroll-y scroll-into-view="{{scrollTo}}">
         <button wx:if="{{hasEarlier}}" class="btn secondary" bindtap="earlier" disabled="{{loadingHistory}}">加载更早的消息</button>
-        <view wx:if="{{!messages.length && !pendingMessage}}" class="empty">还没有消息，发条私信打个招呼吧。</view>
+        <view wx:if="{{!messages.length && !outgoing.length}}" class="empty">还没有消息，发条私信打个招呼吧。</view>
         <view class="message-row {{item.mine ? 'message-row-mine' : ''}}" wx:for="{{messages}}" wx:key="id" id="message-{{item.id}}">
           <text class="message-bubble">{{item.body}}</text>
           <text class="muted message-time">{{item.time}}</text>
         </view>
-        <view wx:if="{{pendingMessage}}" class="message-row message-row-mine" id="pending-message">
-          <text class="message-bubble">{{pendingMessage.body}}</text>
-          <text class="muted message-time">发送中…</text>
+        <view class="message-row message-row-mine" wx:for="{{outgoing}}" wx:key="clientId" id="outgoing-{{item.clientId}}">
+          <text class="message-bubble">{{item.body}}</text>
+          <view wx:if="{{item.status === 'failed'}}" class="message-failed">
+            <text>{{item.error}}</text>
+            <button class="btn secondary" data-id="{{item.clientId}}" bindtap="retryMessage">重试发送</button>
+          </view>
+          <text wx:else class="muted message-time">{{item.status === 'queued' ? '等待发送' : '发送中…'}}</text>
         </view>
+        <view id="message-end"></view>
       </scroll-view>
       <view class="error" wx:if="{{actionError}}">{{actionError}}</view>
       <view class="message-compose">
         <textarea class="input message-input" value="{{draft}}" bindinput="edit" maxlength="1000"
+          adjust-position="{{false}}" hold-keyboard="{{true}}" bindkeyboardheightchange="keyboard"
           confirm-type="send" bindconfirm="send" show-confirm-bar="{{false}}" placeholder="输入私信" />
-        <button class="btn" bindtap="send" loading="{{sending}}" disabled="{{sending || !draft}}">发送</button>
+        <button class="btn message-send" bindtap="send" disabled="{{!draft}}">发送</button>
       </view>
     </view>
   </block>

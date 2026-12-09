@@ -22,29 +22,51 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
   const [threads, setThreads] = useState(null);
   const [peer, setPeer] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [pendingMessage, setPendingMessage] = useState(null);
+  const [outgoing, setOutgoing] = useState([]);
   const [hasEarlier, setHasEarlier] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const reload = useRef(null);
   const history = useRef(null);
+  const screen = useRef(null);
+  const composer = useRef(null);
   const scroll = useRef(null);
-  const retry = useRef(null);
+  const outbox = useRef(new Map());
+  const draining = useRef(false);
   const hasProfile = Boolean(viewer?.profile);
   const path = peerId ? '/messages/' + peerId : '/messages';
   const date = new Intl.DateTimeFormat(language === 'en' ? 'en' : 'zh-CN', { dateStyle: 'short', timeStyle: 'short' });
-  const timeline = pendingMessage ? messages.concat(pendingMessage) : messages;
+  const timeline = messages.concat(outgoing);
 
-  function confirmDelivery(attempt) {
-    if (retry.current !== attempt) return;
-    retry.current = null;
-    setPendingMessage(null);
-    setDraft((current) => current === attempt.draft ? '' : current);
-    setActionError('');
-  }
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const page = screen.current;
+    if (!peerId || !visible || !viewport || !page) return undefined;
+    const narrow = window.matchMedia('(max-width: 720px)');
+    function fitViewport() {
+      if (!narrow.matches || viewport.scale !== 1) {
+        page.style.removeProperty('--chat-height');
+        page.style.removeProperty('--chat-top');
+        return;
+      }
+      const area = history.current;
+      const nearBottom = area && area.scrollHeight - area.scrollTop - area.clientHeight < 80;
+      page.style.setProperty('--chat-height', `${viewport.height}px`);
+      page.style.setProperty('--chat-top', `${viewport.offsetTop}px`);
+      if (nearBottom) area.scrollTop = area.scrollHeight;
+    }
+    fitViewport();
+    viewport.addEventListener('resize', fitViewport);
+    viewport.addEventListener('scroll', fitViewport);
+    narrow.addEventListener('change', fitViewport);
+    return () => {
+      viewport.removeEventListener('resize', fitViewport);
+      viewport.removeEventListener('scroll', fitViewport);
+      narrow.removeEventListener('change', fitViewport);
+    };
+  }, [peerId, visible]);
 
   useEffect(() => {
     if (!hasProfile || !visible) return undefined;
@@ -74,8 +96,11 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
             }
             latest = data.messages.at(-1).id;
             setMessages((current) => mergeMessages(current, data.messages));
-            const attempt = retry.current;
-            if (attempt && data.messages.some((message) => message.clientId === attempt.clientId)) confirmDelivery(attempt);
+            let confirmed = false;
+            for (const { clientId } of data.messages) {
+              if (clientId && outbox.current.delete(clientId)) confirmed = true;
+            }
+            if (confirmed) setOutgoing([...outbox.current.values()]);
           }
           if (marked < latest && !document.hidden) {
             const { unreadMessages } = await api(path + '/read', 'POST', { through: latest });
@@ -108,7 +133,7 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
     const { bottom, height, top } = scroll.current;
     area.scrollTop = bottom ? area.scrollHeight : top + area.scrollHeight - height;
     scroll.current = null;
-  }, [messages, pendingMessage]);
+  }, [messages, outgoing]);
 
   async function loadEarlier() {
     if (loadingHistory || !messages.length) return;
@@ -123,29 +148,47 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
     finally { setLoadingHistory(false); }
   }
 
-  async function send(event) {
+  async function sendQueued() {
+    if (draining.current) return;
+    draining.current = true;
+    try {
+      let message;
+      while ((message = [...outbox.current.values()].find(({ status }) => status === 'queued'))) {
+        const { clientId, body, senderId } = message;
+        outbox.current.set(clientId, { ...message, status: 'sending' });
+        setOutgoing([...outbox.current.values()]);
+        try {
+          const { id, createdAt } = await api(path, 'POST', { body, clientId, viewerId: senderId });
+          setMessages((current) => mergeMessages(current, [{ id, createdAt: createdAt ?? Date.now(), senderId, body, clientId }]));
+          outbox.current.delete(clientId);
+        } catch (failure) {
+          if (outbox.current.has(clientId)) outbox.current.set(clientId, { ...message, status: 'failed', error: failure.message });
+        }
+        setOutgoing([...outbox.current.values()]);
+      }
+    } finally { draining.current = false; }
+  }
+
+  function retryMessage(clientId) {
+    const message = outbox.current.get(clientId);
+    if (message?.status !== 'failed') return;
+    outbox.current.delete(clientId);
+    outbox.current.set(clientId, { ...message, status: 'queued', error: '' });
+    setOutgoing([...outbox.current.values()]);
+    void sendQueued();
+  }
+
+  function send(event) {
     event.preventDefault();
     const body = draft.trim();
-    if (!peer || sending || !body) return;
-    const clientId = retry.current?.body === body ? retry.current.clientId :
-      Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-    const attempt = { body, clientId, draft };
-    retry.current = attempt;
+    if (!peer || !body) return;
+    const clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
     scroll.current = { bottom: true };
-    setPendingMessage({ body, clientId, senderId: viewer.id, pending: true });
-    setSending(true);
-    setActionError('');
-    try {
-      const { id, createdAt } = await api(path, 'POST', { body, clientId });
-      setMessages((current) => mergeMessages(current, [{ id, createdAt: createdAt ?? Date.now(), senderId: viewer.id, body, clientId }]));
-      confirmDelivery(attempt);
-    } catch (failure) {
-      if (retry.current === attempt) {
-        setPendingMessage(null);
-        setActionError(failure.message);
-      }
-    }
-    finally { setSending(false); }
+    outbox.current.set(clientId, { body, clientId, senderId: viewer.id, status: 'queued' });
+    setOutgoing([...outbox.current.values()]);
+    setDraft('');
+    composer.current?.focus({ preventScroll: true });
+    void sendQueued();
   }
 
   function composeKeyDown(event) {
@@ -154,11 +197,11 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
     if (!event.repeat) event.currentTarget.form?.requestSubmit();
   }
 
-  return <section className="messages-page">
+  return <section className={`messages-page${peerId ? ' messages-page--thread' : ''}`} ref={screen}>
     <header className="page-mast"><div>
       {peerId && <a className="messages-back" href={back?.href ?? '#/messages'}
         onClick={(event) => followLink(event, back?.action)}>
-        <ArrowLeft size={16} />{t(back ? '返回上一步' : '返回私信列表')}
+        <ArrowLeft size={20} aria-hidden="true" /><span>{t(back ? '返回上一步' : '返回私信列表')}</span>
       </a>}
       <h1>{peer?.name ?? t('私信')}</h1>
     </div></header>
@@ -176,16 +219,23 @@ export function MessagesPage({ viewer, peerId, visible, back, onOpen, onLogin, o
             {timeline.map((message) => <article key={message.clientId ?? message.id}
               className={`message-row ${message.senderId === viewer.id ? 'message-row--mine' : ''}`}>
               <p>{message.body}</p>
-              {message.pending ? <small className="muted" role="status">{t('发送中…')}</small> :
-                <time dateTime={new Date(message.createdAt).toISOString()}>{date.format(message.createdAt)}</time>}
+              {message.status === 'failed' ? <div className="message-failed">
+                <small role="status">{feedback(message.error)}</small>
+                <button type="button" onClick={() => retryMessage(message.clientId)}>{t('重试发送')}</button>
+              </div> : message.status ? <small className="muted" role="status">
+                {t(message.status === 'queued' ? '等待发送' : '发送中…')}
+              </small> : <time dateTime={new Date(message.createdAt).toISOString()}>{date.format(message.createdAt)}</time>}
             </article>)}
           </div>
           {actionError && <p className="form-error" role="alert">{feedback(actionError)}</p>}
           <form className="messages-compose" onSubmit={send}>
-            <textarea rows={3} value={draft} maxLength={1000} aria-label={t('私信内容')} enterKeyHint="send"
+            <textarea ref={composer} rows={3} value={draft} maxLength={1000} aria-label={t('私信内容')} enterKeyHint="send"
               placeholder={t('Enter 发送，Shift+Enter 换行')} onKeyDown={composeKeyDown}
               onChange={(event) => setDraft(event.target.value)} />
-            <Button type="submit" disabled={sending || !draft.trim()}><Send size={16} />{t('发送私信')}</Button>
+            <Button className="message-send" type="submit" disabled={!draft.trim()}
+              onMouseDown={(event) => { if (document.activeElement === composer.current) event.preventDefault(); }}>
+              <Send size={16} aria-hidden="true" /><span>{t('发送私信')}</span>
+            </Button>
           </form>
         </div> : !error && <p className="loading" role="status">{t('正在加载私信…')}</p> :
           threads?.length ? <ul className="list card messages-list">

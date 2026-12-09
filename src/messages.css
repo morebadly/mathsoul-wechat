@@ -8,7 +8,7 @@
 }
 .messages-empty { margin: auto; text-align: center; }
 .messages-older { align-self: center; }
-.message-row { align-self: flex-start; max-width: 82%; }
+.message-row { align-self: flex-start; flex: none; max-width: 82%; }
 .message-row--mine { align-self: flex-end; text-align: right; }
 .message-row p {
   margin: 0; padding: 8px 12px; border: 1px solid var(--ink); background: white;
@@ -16,13 +16,68 @@
 }
 .message-row--mine p { background: var(--lime); }
 .message-row time, .messages-list time { font-size: .8rem; color: var(--dim); }
+.message-failed { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 8px; color: #8f172e; }
+.message-failed small { overflow-wrap: anywhere; }
+.message-failed button { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
 .messages-compose { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 12px; }
 .messages-compose textarea { width: 100%; min-height: 46px; resize: vertical; }
-.messages-list { padding: 0; }
+.messages-list { min-width: 0; grid-template-columns: minmax(0, 1fr); padding: 0; }
+.messages-list li { min-width: 0; }
 .messages-list li + li { border-top: 1px solid var(--line); }
 .messages-list a { display: block; padding: 14px 18px; color: var(--ink); text-decoration: none; }
+.messages-list strong { overflow-wrap: anywhere; }
 .messages-list a:hover { background: var(--sub); }
 .messages-list p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 0; }
 @media (max-width: 720px) {
   #nav a[data-nav="messages"] { padding-inline: 0; }
+  .messages-page:not(.messages-page--thread) .page-mast { min-height: 72px; }
+  .messages-page:not(.messages-page--thread) .page-mast > div:first-child { padding-block: 14px; }
+  .messages-page:not(.messages-page--thread) .page-mast h1 { font-size: 25px; }
+  body:has(#root > .messages-main) { overflow: hidden; }
+  #root:has(> .messages-main) > .top, #root:has(> .messages-main) > .foot { display: none; }
+  main.messages-main:not(.studio-main) { max-width: none; margin: 0; padding: 0; }
+  .messages-page--thread {
+    position: fixed; inset-inline: 0; top: var(--chat-top, 0px); height: 100vh; height: var(--chat-height, 100dvh);
+    display: flex; flex-direction: column; max-width: none; overflow: hidden; background: var(--paper);
+  }
+  .messages-page--thread .page-mast {
+    flex: none; min-height: 0; border: 0; border-bottom: 1px solid var(--line); background: var(--chalk);
+  }
+  .messages-page--thread .page-mast > div:first-child {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
+    padding: max(5px, env(safe-area-inset-top)) 12px 5px;
+  }
+  .messages-page--thread .page-mast h1 {
+    min-width: 0; font-size: 20px; line-height: 1.3; letter-spacing: normal;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .messages-page--thread .messages-back {
+    position: relative; flex: 0 0 44px; height: 44px; justify-content: center; margin: 0; color: var(--ink);
+  }
+  .messages-page--thread .messages-back span, .messages-page--thread .message-send span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .messages-page--thread .messages-thread {
+    display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0;
+    margin: 0; padding: 0; border: 0; box-shadow: none;
+  }
+  .messages-page--thread > .row, .messages-page--thread > .empty, .messages-page--thread > .loading {
+    margin: 10px 14px;
+  }
+  .messages-page--thread .messages-history {
+    flex: 1; height: auto; min-height: 0; padding: 14px; border: 0; overscroll-behavior-y: contain;
+  }
+  .messages-page--thread .messages-compose {
+    align-items: end; gap: 10px; margin: 0;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--chalk);
+  }
+  .messages-page--thread .messages-compose textarea {
+    min-height: 44px; height: 44px; max-height: 108px; field-sizing: content;
+    padding: 10px; font-size: 16px; line-height: 1.35; resize: none;
+  }
+  @supports (field-sizing: content) {
+    .messages-page--thread .messages-compose textarea { height: auto; }
+  }
+  .messages-page--thread .message-send { position: relative; min-width: 44px; height: 44px; padding: 0 10px; }
+  .messages-page--thread .message-failed button { min-height: 40px; padding-inline: 4px; }
 }

@@ -317,6 +317,7 @@ export function App() {
 
   const dialog = dialogContent();
   const isPackPage = page === 'pack';
+  const isChatPage = page === 'messages' && peerId;
   const sourcePage = chatOrigin?.page ?? page;
   const sourcePeer = chatOrigin ? null : peerId;
   const renderMessages = (id, visible = true, back = null) => <MessagesPage key={`${viewerId}:${id}`}
@@ -329,7 +330,7 @@ export function App() {
     }}>{t("跳转到正文")}</a>
     <Header page={page} state={state} />
     <main id={chatOrigin ? undefined : 'main-content'} ref={sourceMain} hidden={!!chatOrigin}
-      tabIndex={-1} className={isPackPage ? 'studio-main' : undefined}>
+      tabIndex={-1} className={isPackPage ? 'studio-main' : isChatPage && !chatOrigin ? 'messages-main' : undefined}>
       {state ? <>
         {sourcePage === 'pack' && <PackPage key={state.viewer?.id ?? 'guest'} {...{state, refresh, show, go}} />}
         {['directory','recruiting','advisors','opportunities'].includes(sourcePage) && <Market key={sourcePage + (state.viewer?.id ?? 'guest')}
@@ -355,7 +356,7 @@ export function App() {
         refresh().catch((error) => setLoadError(error.message))}>{t("重试")}</Button>} /> :
         <p className="loading" role="status">{t("正在加载组队站…")}</p>}
     </main>
-    {chatOrigin && <main id="main-content" tabIndex={-1}>
+    {chatOrigin && <main id="main-content" tabIndex={-1} className="messages-main">
       {renderMessages(peerId, true, { href: chatOrigin.hash || '#/', action: () => window.history.back() })}
     </main>}
     {!isPackPage && <footer className="foot"><span>{siteName}</span></footer>}

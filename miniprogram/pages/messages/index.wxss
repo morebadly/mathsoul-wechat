@@ -1,9 +1,22 @@
-.message-history { height: 52vh; border: 2rpx solid #bcb6aa; background: #f8f7f1; }
+.chat-screen { display: flex; flex-direction: column; height: 100vh; padding: 0; box-sizing: border-box; overflow: hidden; }
+.chat-screen .heading {
+  flex: none; margin: 0; padding: 20rpx 28rpx; border-bottom: 2rpx solid #bcb6aa;
+  background: #fffefa; font-size: 38rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chat-screen > .muted, .chat-screen > .error { padding-inline: 24rpx; }
+.message-thread { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.message-history { flex: 1; height: 0; min-height: 0; background: #f8f7f1; }
 .message-row { display: flex; flex-direction: column; align-items: flex-start; padding: 12rpx 16rpx; }
 .message-row-mine { align-items: flex-end; }
 .message-bubble { max-width: 84%; border: 2rpx solid #201d1b; padding: 10rpx 16rpx; background: #fff; white-space: pre-wrap; word-break: break-word; }
 .message-row-mine .message-bubble { background: #d7ee65; }
 .message-time { margin-top: 5rpx; }
-.message-compose { display: flex; gap: 14rpx; align-items: flex-end; margin-top: 16rpx; }
-.message-input { flex: 1; min-width: 0; height: 95rpx; }
+.message-failed { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8rpx; color: #9e2424; }
+.message-failed text { overflow-wrap: anywhere; font-size: 25rpx; }
+.message-compose {
+  display: flex; flex: none; gap: 14rpx; align-items: flex-end; background: #fffefa;
+  padding: 15rpx 20rpx max(15rpx, env(safe-area-inset-bottom)); border-top: 2rpx solid #bcb6aa;
+}
+.chat-screen textarea.message-input { flex: 1; min-width: 0; min-height: 86rpx; height: 86rpx; font-size: 32rpx; }
+.message-send { flex: none; min-height: 86rpx; }
 .message-preview { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

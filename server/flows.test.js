@@ -251,6 +251,7 @@ test('private messages are isolated to participants and safely support retries a
     assert.equal((await member('/teams/join', 'POST', { code: myTeam.inviteCode, role: '编程' })).status, 200);
     assert.equal((await member(toCaptain, 'POST', { ...input, body: '  ' })).status, 400);
     assert.equal((await member(toCaptain, 'POST', { ...input, body: 'a'.repeat(1001) })).status, 400);
+    assert.equal((await member(toCaptain, 'POST', { ...input, viewerId: first.id })).status, 403);
     assert.equal((await member(toMember, 'POST', input)).status, 400);
     const results = await Promise.all([member(toCaptain, 'POST', input), member(toCaptain, 'POST', input)]);
     assert.equal(results[0].status, 200);

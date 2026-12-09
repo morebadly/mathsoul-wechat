@@ -206,7 +206,7 @@ test('native teammates exchange selected contact details through the team and in
   assert.doesNotMatch(JSON.stringify(recipientState.teams), /contactExchange|00000000404|teammate_fixture/);
 });
 
-test('native private messages send, appear in the other inbox, and clear unread when opened', async (t) => {
+test('native private messages can queue while a send is pending and arrive in order', async (t) => {
   const origin = await localApi(t);
   const posted = Promise.withResolvers();
   const release = Promise.withResolvers();
@@ -234,27 +234,35 @@ test('native private messages send, appear in the other inbox, and clear unread 
   const message = '你好！\n一起看 A 题吗？';
   from.edit(submit('你好！'));
   const sending = from.send(submit(message));
-  assert.equal(from.data.pendingMessage.body, message);
+  assert.equal(from.data.draft, '');
+  assert.equal(from.data.outgoing[0].body, message);
+  from.edit(submit('第二条'));
+  await from.send();
+  from.edit(submit('第三条'));
+  await from.send();
+  assert.deepEqual(Array.from(from.data.outgoing, ({ status }) => status), ['sending', 'queued', 'queued']);
   await posted.promise;
   await from.load();
-  assert.equal(from.data.pendingMessage, null);
+  assert.equal(from.data.outgoing.length, 2);
   assert.equal(from.data.messages.length, 1);
   release.resolve();
   await sending;
-  assert.equal(from.data.messages.length, 1);
+  assert.equal(from.data.outgoing.length, 0);
+  assert.deepEqual(Array.from(from.data.messages, ({ body }) => body), [message, '第二条', '第三条']);
   assert.equal(from.data.draft, '');
   assert.equal(from.data.messages[0].body, message);
   assert.equal(from.data.messages[0].mine, true);
-  assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 1);
+  assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 3);
 
   to.onLoad({});
   await to.onShow();
-  assert.equal(to.data.threads[0].unread, 1);
+  assert.equal(to.data.threads[0].unread, 3);
   assert.equal(to.data.threads[0].name, '测试发信人');
   to.onHide();
   to.onLoad({ peer: to.data.threads[0].id });
   await to.onShow();
   assert.equal(to.data.messages[0].body, message);
+  assert.deepEqual(Array.from(to.data.messages, ({ body }) => body), [message, '第二条', '第三条']);
   assert.equal(to.data.messages[0].mine, false);
   assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 0);
 });

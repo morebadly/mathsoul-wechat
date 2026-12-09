@@ -450,9 +450,10 @@ export function openStore(path, advisorPath) {
       userId, userId, peerId, peerId, userId, ...(condition ? [before ?? after] : []));
       const hasMore = messages.length > batchSize;
       if (hasMore) messages.pop();
-      return { peer, messages: after ? messages : messages.reverse(), hasMore };
+      return { peer, viewerId: userId, messages: after ? messages : messages.reverse(), hasMore };
     },
     sendMessage(userId, peerId, input) {
+      if (input.viewerId != null && input.viewerId !== userId) throw new InputError('登录账号已变更。', 403);
       const body = field(input.body, '私信内容', 1000);
       if (body.includes('\0')) throw new InputError('私信内容含有无效字符。');
       const clientId = field(input.clientId, '消息标识', 64);

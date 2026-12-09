@@ -15,12 +15,13 @@ function mergeMessages(current, incoming) {
 
 Page({
   data: { peerId: 0, peer: null, threads: [], messages: [], loaded: false, error: '', actionError: '',
-    hasEarlier: false, loadingHistory: false, draft: '', sending: false, pendingMessage: null, scrollTo: '' },
+    hasEarlier: false, loadingHistory: false, draft: '', outgoing: [], keyboardHeight: 0, scrollTo: '' },
   onLoad({ peer }) {
     const id = Number(peer);
     this.setData({ peerId: Number.isSafeInteger(id) && id > 0 ? id : 0 });
     this.latest = 0;
     this.marked = 0;
+    this.outbox = new Map();
   },
   onShow() {
     this.generation = (this.generation || 0) + 1;
@@ -31,7 +32,7 @@ Page({
     this.visible = false;
     clearTimeout(this.timer);
   },
-  onUnload() { this.onHide(); },
+  onUnload() { this.onHide(); this.unloaded = true; },
   messagePath() { return '/messages/' + this.data.peerId; },
   async load() {
     const generation = this.generation;
@@ -42,16 +43,17 @@ Page({
     try {
       if (this.data.peerId) {
         const path = this.messagePath();
-        const { peer, messages, hasMore } = await request(path + (this.latest ? '?after=' + this.latest : ''));
+        const { peer, viewerId, messages, hasMore } = await request(path + (this.latest ? '?after=' + this.latest : ''));
         if (!active()) return;
+        this.viewerId = viewerId;
         if (!this.latest) this.setData({ hasEarlier: hasMore });
         if (messages.length) {
           this.latest = messages[messages.length - 1].id;
           const incoming = messages.map((item) => ({ ...item, mine: item.senderId !== peer.id, time: timestamp(item.createdAt) }));
-          const changes = { messages: mergeMessages(this.data.messages, incoming), scrollTo: 'message-' + this.latest };
-          const attempt = this.retry;
-          if (attempt && incoming.some((item) => item.clientId === attempt.clientId)) this.confirmDelivery(attempt, changes);
-          else this.setData(changes);
+          for (const { clientId } of incoming) {
+            if (clientId) this.outbox.delete(clientId);
+          }
+          this.refreshOutbox({ messages: mergeMessages(this.data.messages, incoming), scrollTo: 'message-end' });
         }
         this.setData({ peer });
         if (this.marked < this.latest) {
@@ -74,14 +76,12 @@ Page({
   open({ currentTarget }) { wx.navigateTo({ url: '/pages/messages/index?peer=' + currentTarget.dataset.id }); },
   profile() { wx.switchTab({ url: '/pages/profile/index' }); },
   edit({ detail }) { this.setData({ draft: detail.value }); },
-  confirmDelivery(attempt, changes) {
-    if (this.retry !== attempt) {
-      this.setData(changes);
-      return;
-    }
-    this.retry = null;
-    this.setData({ ...changes, pendingMessage: null,
-      draft: this.data.draft === attempt.draft ? '' : this.data.draft, actionError: '' });
+  keyboard({ detail }) {
+    const height = Math.max(0, Number(detail.height) || 0);
+    if (height !== this.data.keyboardHeight) this.setData({ keyboardHeight: height, scrollTo: 'message-end' });
+  },
+  refreshOutbox(changes = {}) {
+    if (!this.unloaded) this.setData({ ...changes, outgoing: Array.from(this.outbox.values()) });
   },
   async earlier() {
     if (!this.data.messages.length || this.data.loadingHistory) return;
@@ -94,23 +94,48 @@ Page({
     } catch (error) { this.setData({ actionError: error.message }); }
     finally { this.setData({ loadingHistory: false }); }
   },
-  async send(event) {
-    const { draft, sending, peer } = this.data;
+  async sendQueued() {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      let message;
+      while ((message = Array.from(this.outbox.values()).find(({ status }) => status === 'queued'))) {
+        const { clientId, body, viewerId } = message;
+        this.outbox.set(clientId, { ...message, status: 'sending' });
+        this.refreshOutbox();
+        try {
+          const { id, createdAt } = await request(this.messagePath(), {
+            method: 'POST', data: { body, clientId, viewerId },
+          });
+          const saved = { id, body, clientId, mine: true, time: timestamp(createdAt ?? Date.now()) };
+          this.outbox.delete(clientId);
+          const newest = Array.from(this.outbox.keys()).pop();
+          this.refreshOutbox({ messages: mergeMessages(this.data.messages, [saved]),
+            scrollTo: newest ? 'outgoing-' + newest : 'message-' + id });
+        } catch (error) {
+          if (this.outbox.has(clientId)) this.outbox.set(clientId, { ...message, status: 'failed', error: error.message });
+          this.refreshOutbox();
+        }
+      }
+    } finally { this.draining = false; }
+  },
+  retryMessage({ currentTarget }) {
+    const { id } = currentTarget.dataset;
+    const message = this.outbox.get(id);
+    if (message?.status !== 'failed') return;
+    this.outbox.delete(id);
+    this.outbox.set(id, { ...message, status: 'queued', error: '' });
+    this.refreshOutbox();
+    return this.sendQueued();
+  },
+  send(event) {
+    const { draft, peer } = this.data;
     const confirmed = event?.detail?.value;
     const body = (typeof confirmed === 'string' ? confirmed : draft).trim();
-    if (sending || !body || !peer) return;
-    const clientId = this.retry?.body === body ? this.retry.clientId :
-      Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-    const attempt = { body, clientId, draft };
-    this.retry = attempt;
-    this.setData({ sending: true, actionError: '', pendingMessage: { body }, scrollTo: 'pending-message' });
-    try {
-      const { id, createdAt } = await request(this.messagePath(), { method: 'POST', data: { body, clientId } });
-      const message = { id, body, clientId, mine: true, time: timestamp(createdAt ?? Date.now()) };
-      this.confirmDelivery(attempt, { messages: mergeMessages(this.data.messages, [message]), scrollTo: 'message-' + id });
-    } catch (error) {
-      if (this.retry === attempt) this.setData({ pendingMessage: null, actionError: error.message });
-    }
-    finally { this.setData({ sending: false }); }
+    if (!body || !peer) return;
+    const clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+    this.outbox.set(clientId, { body, clientId, viewerId: this.viewerId, status: 'queued' });
+    this.refreshOutbox({ draft: '', scrollTo: 'outgoing-' + clientId });
+    return this.sendQueued();
   },
 });
