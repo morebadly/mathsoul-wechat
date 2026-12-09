@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ArrowUpRight, Megaphone, MessageCircle } from 'lucide-react';
+import { BookOpen, Check, ArrowUpRight, Megaphone, MessageCircle } from 'lucide-react';
 import { PackPage } from './pack/PackPage.jsx';
 import { availableExchangeModes, missingRegistrationField, siteName } from '../shared/options.js';
 import { StudentAuthForm } from './AuthForms.jsx';
 import { api } from './api.js';
 import { Market } from './Market.jsx';
+import { LearningLibrary } from './LearningLibrary.jsx';
 import { MessagesPage } from './MessagesPage.jsx';
 import { AccountPage, PersonalPage } from './MemberPages.jsx';
 import { ContactExchangeForm, JoinForm, MemberRoleForm, PersonDetail, ProfilePage, RequestForm, TeamDetail, TeamForm } from './Forms.jsx';
@@ -15,7 +16,7 @@ const routes = {
   pack: '#/', directory: '#/lobby', profile: '#/profile', prefs: '#/profile/edit',
   recruiting: '#/lobby/teams', advisors: '#/lobby/advisors',
   opportunities: '#/lobby/opportunities',
-  team: '#/profile/team', inbox: '#/profile/inbox', messages: '#/messages', account: '#/account',
+  team: '#/profile/team', inbox: '#/profile/inbox', messages: '#/messages', library: '#/library', account: '#/account',
   register: '#/register',
   admin: '#/account/admin', 'admin-students': '#/account/students',
 };
@@ -42,7 +43,7 @@ function Header({ page, state }) {
   const { t, language, toggleLanguage } = useLanguage();
   const section = ['prefs','team'].includes(page) ? 'profile' :
     ['advisors','recruiting','opportunities'].includes(page) ? 'directory' : ['register','admin','admin-students'].includes(page) ? 'account' : page;
-  const items = [['pack','抽卡找队友'],['directory','组队大厅'],['profile','个人主页'],['inbox','申请与通知'],['messages','私信'],
+  const items = [['pack','抽卡找队友'],['directory','组队大厅'],['profile','个人主页'],['library','学习资料中心'],['inbox','申请与通知'],['messages','私信'],
     ['account', state?.viewer ? '账号管理' : '登录 / 注册']];
   const pending = (state?.requests ?? []).filter(r => r.status === 'pending' && (r.kind === 'application') === !!r.asCaptain).length
     + (state?.connections ?? []).filter(r => r.status === 'pending' && r.recipientId === state.viewer?.id).length;
@@ -52,12 +53,13 @@ function Header({ page, state }) {
       {items.map(([key,source]) => {
         const label = t(source);
         const count = key === 'inbox' ? pending : key === 'messages' ? state?.unreadMessages ?? 0 : 0;
-        const Icon = key === 'inbox' ? Megaphone : key === 'messages' ? MessageCircle : null;
+        const Icon = key === 'inbox' ? Megaphone : key === 'messages' ? MessageCircle : key === 'library' ? BookOpen : null;
         const title = count ? t(key === 'inbox' ? '申请与通知 · {count} 项待处理' : '私信 · {count} 条未读', { count }) : label;
         return <a key={key} href={routes[key]} aria-current={section === key ? 'page' : undefined}
         className={section === key ? 'on' : undefined} data-nav={key}
         aria-label={Icon ? title : undefined} title={Icon ? title : undefined}>
-        {Icon ? <><Icon size={20} aria-hidden="true"/>{count > 0 && <span className="notification-count">{count > 99 ? '99+' : count}</span>}</> : label}
+        {Icon ? <><Icon size={20} aria-hidden="true"/>{key === 'library' && <span className="library-nav-label">{label}</span>}
+          {count > 0 && <span className="notification-count">{count > 99 ? '99+' : count}</span>}</> : label}
         {key === 'account' && <ArrowUpRight size={15}/>}</a>;
       })}
       <button className="nav-language" type="button" onClick={toggleLanguage}
@@ -340,6 +342,7 @@ export function App() {
           page={sourcePage} {...{state, show, launch, go, notify}}
           onResolve={(id, action, connection) => update(`/${connection ? 'connections' : 'requests'}/${id}`, 'POST', { action }, '已处理。')} />}
         {sourcePage === 'messages' && renderMessages(sourcePeer, !chatOrigin)}
+        {sourcePage === 'library' && <LearningLibrary key={viewerId} viewer={state.viewer} onLogin={() => show({ kind: 'login' })} />}
         {['account','register','admin','admin-students'].includes(sourcePage) && <AccountPage key={state.viewer?.id ?? 'guest'}
           page={sourcePage} {...{state, refresh, logout, go}} />}
         {sourcePage === 'prefs' && <ProfilePage key={state.viewer?.id} viewer={state.viewer} show={show} onResumeChange={async (message) => {

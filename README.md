@@ -107,10 +107,17 @@ Chances 数据来自固定版本的 [ThreshoLdnnis/Chances](https://github.com/T
 | `PUBLIC_ORIGIN` | 正式站对外访问的源地址，例如 `https://team.your-school.example`。 |
 | `ADMIN_CREDENTIALS_PATH` | 管理员凭据文件，默认 `data/admin-credentials.json`，包含账号、盐和密码哈希。 |
 | `DB_PATH` | SQLite 数据库路径，默认 `data/club.sqlite`。 |
+| `LEARNING_LIBRARY_DIR` | 学习资料目录，默认与数据库同目录的 `learning-library`。 |
 | `CONTEST_YEAR` | Excel 导出的参赛年份，默认 `2027`。 |
 | `ADVISORS_PATH` | 自定义导师名录路径。也可保存为 `data/advisors.json`，重启后生效。字段见 [导师名录示例](server/advisors.example.json)。 |
 
 **管理员入口**在账号页的「管理员登录」。用 `npm run setup:admin -- mathsoul-admin` 初始化，生成的 `data/admin-sign-in.txt` 供管理员读取初始密码。登录后可查看队伍和缺项人数、查阅学号、管理报名备注并导出 Excel。「参赛队导入表」覆盖满员和未满员队伍。「未入队同学」也可单独下载。
+
+### 学习资料中心
+
+在网页导航栏打开「学习资料中心」。登录后可以按年份、题号、资料类型和来源查找资料，在线打开 PDF，或下载整个 ZIP 资料包。
+
+在服务端资料目录放置 `catalog.json`、`files/` 和 `archives/` 后重启服务。目录的 `files` 记录单份材料，包含 `id`（64 位 SHA-256）、`title`、`name`、`bytes`、`ext`、`kind`、`year`、`problem`、`detail` 和来源 `collections`。文件保存在 `files/<id><ext>`。资料包的 `collections` 记录包含 `id`、`title`、`description`、`filename`、`bytes` 和 `entries`，原压缩包保存在 `archives/<id>.zip`。学习资料与源码分开维护，下载沿用网站登录会话。
 
 ## 开发与测试
 

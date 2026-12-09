@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, GraduationCap, UserRound, UsersRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, GraduationCap, UserRound, UsersRound } from 'lucide-react';
 import { goalLabels, goals, roles, trackIncludes, trackLabels, tracks } from '../shared/options.js';
 import { AdvisorsPage } from './AdvisorsPage.jsx';
 import { Opportunities } from './Opportunities.jsx';
@@ -179,7 +179,7 @@ export function Market({ page, state, launch, show, go, onSelectAdvisor }) {
     <nav className="lobby-tabs" aria-label={t("大厅模块")}>{Object.entries(sections).map(([id,item]) => {
       const TabIcon = item.icon;
       return <a key={id} href={item.href} aria-current={page === id ? 'page' : undefined}><TabIcon size={17} aria-hidden="true"/>{t(item.label)}</a>;
-    })}</nav>
+    })}<a href="#/library"><BookOpen size={17} aria-hidden="true" />{t('学习资料中心')}</a></nav>
     {page === 'opportunities' ? <Opportunities/> :
       page === 'advisors' ? <AdvisorsPage viewer={state.viewer} team={state.myTeam} onLogin={() => show({kind:'login'})} onSelect={onSelectAdvisor}/> :
       !browse ? <Empty title={t(state.viewer ? '完善个人资料后浏览' : '登录后浏览' + section.label + '信息')}

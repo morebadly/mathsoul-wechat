@@ -1,9 +1,10 @@
 import express from 'express';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collaborationOptions, defaultSchool, exchangeModes, goalLabels, registrationGenders, roles, siteName, trackLabels } from '../shared/options.js';
 import { loadAdminCredentials } from './admin-credentials.js';
 import { createAuth } from './auth.js';
+import { createLearningLibrary } from './learning-library.js';
 import { InputError, openStore } from './store.js';
 import { registrationWorkbook } from './registration-export.js';
 import { createOpportunities } from './opportunities.js';
@@ -24,9 +25,12 @@ function resumeFilename(header = '') {
 
 export function createApp({
   database, secureCookies = false, publicOrigin, adminCredentials = null, advisorPath,
-  contestYear = 2027,
+  contestYear = 2027, libraryPath,
 } = {}) {
-  const store = openStore(database ?? localPath('../data/club.sqlite'), advisorPath);
+  const dbPath = database ?? localPath('../data/club.sqlite');
+  const store = openStore(dbPath, advisorPath);
+  const library = createLearningLibrary(libraryPath ??
+    (dbPath === ':memory:' ? localPath('../data/learning-library') : resolve(dirname(dbPath), 'learning-library')));
   const auth = createAuth(store, { secureCookies, adminCredentials });
   const opportunities = createOpportunities();
   const year = Number(contestYear);
@@ -147,6 +151,15 @@ export function createApp({
   }
 
   api.get('/advisors', signedIn(() => ({ advisors: store.listAdvisors() })));
+  api.get('/library', signedIn(() => library.catalog()));
+  api.get('/library/files/:id', (req, res, next) => {
+    requireViewer(req);
+    library.send(req, res, next);
+  });
+  api.get('/library/collections/:id', (req, res, next) => {
+    requireViewer(req);
+    library.send(req, res, next, true);
+  });
   api.get('/messages', signedIn((userId) => store.listConversations(userId)));
   api.get('/messages/unread', signedIn((userId) => ({ unreadMessages: store.unreadMessages(userId) })));
   api.get('/messages/:peerId', signedIn((userId, req) => {
@@ -228,6 +241,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     contestYear: process.env.CONTEST_YEAR,
     advisorPath: process.env.ADVISORS_PATH,
     database: process.env.DB_PATH,
+    libraryPath: process.env.LEARNING_LIBRARY_DIR,
     secureCookies: publicOrigin?.startsWith('https:') ?? false,
   });
   app.listen(port, host, () => {
