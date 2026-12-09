@@ -141,8 +141,8 @@ export function MessagesPage({ viewer, peerId, onLogin, onProfile, onUnread }) {
           </div>
           {actionError && <p className="form-error" role="alert">{feedback(actionError)}</p>}
           <form className="messages-compose" onSubmit={send}>
-            <textarea rows={2} value={draft} maxLength={1000} aria-label={t('私信内容')}
-              placeholder={t('输入一条私信')} onChange={(event) => setDraft(event.target.value)} />
+            <textarea rows={3} value={draft} maxLength={1000} aria-label={t('私信内容')} enterKeyHint="enter"
+              placeholder={t('输入私信，回车换行')} onChange={(event) => setDraft(event.target.value)} />
             <Button type="submit" disabled={sending || !draft.trim()}><Send size={16} />{t('发送私信')}</Button>
           </form>
         </div> : !error && <p className="loading" role="status">{t('正在加载私信…')}</p> :

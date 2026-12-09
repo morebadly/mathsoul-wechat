@@ -221,10 +221,11 @@ test('native private messages send, appear in the other inbox, and clear unread 
   from.onLoad({ peer: recipient.id });
   await from.onShow();
   assert.equal(from.data.peer.name, '测试收信人');
-  from.edit(submit('你好，一起看 A 题吗？'));
+  const message = '你好！\n一起看 A 题吗？';
+  from.edit(submit(message));
   await from.send();
   assert.equal(from.data.draft, '');
-  assert.equal(from.data.messages[0].body, '你好，一起看 A 题吗？');
+  assert.equal(from.data.messages[0].body, message);
   assert.equal(from.data.messages[0].mine, true);
   assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 1);
 
@@ -235,7 +236,7 @@ test('native private messages send, appear in the other inbox, and clear unread 
   to.onHide();
   to.onLoad({ peer: to.data.threads[0].id });
   await to.onShow();
-  assert.equal(to.data.messages[0].body, '你好，一起看 A 题吗？');
+  assert.equal(to.data.messages[0].body, message);
   assert.equal(to.data.messages[0].mine, false);
   assert.equal((await receiver.api.request('/messages/unread')).unreadMessages, 0);
 });

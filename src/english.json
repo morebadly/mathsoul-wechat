@@ -315,7 +315,7 @@
   "加载更早的消息": "Load earlier messages",
   "还没有消息，发条私信打个招呼吧。": "No messages yet. Send a message to say hello.",
   "私信内容": "Message text",
-  "输入一条私信": "Write a message",
+  "输入私信，回车换行": "Write a message. Enter adds a new line.",
   "正在加载私信…": "Loading messages…",
   "{count} 条未读": "{count} unread",
   "暂无私信": "No conversations yet",
